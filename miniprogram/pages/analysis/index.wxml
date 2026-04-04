@@ -1,0 +1,221 @@
+<view class="analysis-page">
+  <view class="hero-panel">
+    <view class="hero-top">
+      <view class="hero-copy-block">
+        <text class="hero-tag">经营分析 / 利润快照</text>
+        <text class="hero-title">更像苹果硬件设置页的轻量经营面板</text>
+      </view>
+      <view class="hero-species">{{currentSpeciesLabel}}</view>
+    </view>
+    <text class="hero-desc">用更克制的层级、黑白主色与柔和留白，把成本录入、行情登记和利润生成放进同一条操作链。</text>
+  </view>
+
+  <view class="summary-board">
+    <text class="summary-label">最新净利润</text>
+    <view class="summary-main">
+      <text class="summary-value">{{latest ? latest.estimatedProfit : 0}}</text>
+      <text class="summary-unit">元</text>
+    </view>
+    <view class="summary-split">
+      <view class="summary-item">
+        <text class="summary-item-label">预估收入</text>
+        <text class="summary-item-value">{{latest ? latest.estimatedRevenue : 0}} 元</text>
+      </view>
+      <view class="summary-divider"></view>
+      <view class="summary-item summary-item--right">
+        <text class="summary-item-label">总成本</text>
+        <text class="summary-item-value">{{latest ? latest.totalCost : 0}} 元</text>
+      </view>
+    </view>
+  </view>
+
+  <picker mode="selector" range="{{farmLabels}}" value="{{currentFarmIndex}}" bindchange="handleFarmPickerChange" disabled="{{!farms.length}}">
+    <view class="context-card">
+      <view>
+        <text class="context-caption">当前场区</text>
+        <text class="context-value">{{farmLabels[currentFarmIndex] || '请选择场区'}}</text>
+      </view>
+      <text class="context-meta">{{farms.length ? '点按切换' : '请先创建场区'}}</text>
+    </view>
+  </picker>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <text class="section-index">01</text>
+      <view>
+        <text class="section-title">物种视角</text>
+        <text class="section-desc">参照参考图的分段按钮风格，快速切换当前分析对象。</text>
+      </view>
+    </view>
+    <view class="segmented-grid">
+      <view
+        wx:for="{{speciesOptions}}"
+        wx:key="code"
+        class="segmented-item {{activeSpeciesCode === item.code ? 'segmented-item--active' : ''}} {{index === speciesOptions.length - 1 ? 'segmented-item--wide' : ''}}"
+        data-code="{{item.code}}"
+        bindtap="selectSpecies"
+      >
+        {{item.label}}
+      </view>
+    </view>
+  </view>
+
+  <view class="section-stack">
+    <view class="section-card section-card--accent">
+      <view class="section-heading">
+        <text class="section-index">02</text>
+        <view>
+          <text class="section-title">录入成本</text>
+          <text class="section-desc">先记录饲料、药品或人工，后续利润快照会直接引用。</text>
+        </view>
+      </view>
+      <view class="mini-segment">
+        <view
+          wx:for="{{costTypeOptions}}"
+          wx:key="code"
+          class="mini-segment__item {{costForm.costType === item.code ? 'mini-segment__item--active' : ''}}"
+          data-code="{{item.code}}"
+          bindtap="selectCostType"
+        >
+          {{item.label}}
+        </view>
+      </view>
+      <view class="form-grid">
+        <view class="form-field form-field--half">
+          <text class="form-label">成本日期</text>
+          <input class="form-input" data-group="costForm" data-field="bizDate" value="{{costForm.bizDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+        </view>
+        <view class="form-field form-field--half">
+          <text class="form-label">金额</text>
+          <input class="form-input" type="digit" data-group="costForm" data-field="amount" value="{{costForm.amount}}" bindinput="handleInput" placeholder="请输入金额" placeholder-class="placeholder" />
+        </view>
+      </view>
+      <view class="form-field">
+        <text class="form-label">备注</text>
+        <input class="form-input" data-group="costForm" data-field="note" value="{{costForm.note}}" bindinput="handleInput" placeholder="如：上午加料、常规保健" placeholder-class="placeholder" />
+      </view>
+      <view class="action-button action-button--dark" bindtap="submitCost">保存成本</view>
+    </view>
+
+    <view class="section-card">
+      <view class="section-heading">
+        <text class="section-index">03</text>
+        <view>
+          <text class="section-title">录入销售单价</text>
+          <text class="section-desc">保持轻输入，优先填日期、单价和产品名称。</text>
+        </view>
+      </view>
+      <view class="form-grid">
+        <view class="form-field form-field--half">
+          <text class="form-label">日期</text>
+          <input class="form-input" data-group="priceForm" data-field="priceDate" value="{{priceForm.priceDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+        </view>
+        <view class="form-field form-field--half">
+          <text class="form-label">单价</text>
+          <input class="form-input" type="digit" data-group="priceForm" data-field="price" value="{{priceForm.price}}" bindinput="handleInput" placeholder="请输入单价" placeholder-class="placeholder" />
+        </view>
+      </view>
+      <view class="form-field">
+        <text class="form-label">产品名称</text>
+        <input class="form-input" data-group="priceForm" data-field="productName" value="{{priceForm.productName}}" bindinput="handleInput" placeholder="如：生猪出栏、鲜奶、鸡蛋" placeholder-class="placeholder" />
+      </view>
+      <view class="action-button" bindtap="submitPrice">保存单价</view>
+    </view>
+  </view>
+
+  <view class="section-card section-card--highlight">
+    <view class="section-heading">
+      <text class="section-index">04</text>
+      <view>
+        <text class="section-title">生成利润快照</text>
+        <text class="section-desc">把当日成本与最新价格压缩成一张清晰的结果面板。</text>
+      </view>
+    </view>
+    <view class="result-ribbon">
+      <text class="result-ribbon-label">当前物种</text>
+      <text class="result-ribbon-value">{{currentSpeciesLabel}}</text>
+    </view>
+    <view class="form-grid">
+      <view class="form-field form-field--half">
+        <text class="form-label">快照日期</text>
+        <input class="form-input" data-group="snapshotForm" data-field="snapshotDate" value="{{snapshotForm.snapshotDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+      </view>
+      <view class="form-field form-field--half">
+        <text class="form-label">备注</text>
+        <input class="form-input" data-group="snapshotForm" data-field="note" value="{{snapshotForm.note}}" bindinput="handleInput" placeholder="可选备注" placeholder-class="placeholder" />
+      </view>
+    </view>
+    <view class="action-button action-button--dark" bindtap="generateSnapshot">一键生成利润快照</view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <text class="section-index">05</text>
+      <view>
+        <text class="section-title">利润快照记录</text>
+        <text class="section-desc">最新 20 条，优先突出利润结果。</text>
+      </view>
+    </view>
+    <view wx:if="{{snapshots.length}}">
+      <view wx:for="{{snapshots}}" wx:key="_id" class="record-row">
+        <view class="record-copy">
+          <text class="record-title">{{item.snapshotDate}} · {{item.speciesCode}}</text>
+          <text class="record-desc">收入 {{item.estimatedRevenue}} / 成本 {{item.totalCost}}</text>
+        </view>
+        <view class="record-metric">
+          <text class="record-value">{{item.estimatedProfit}}</text>
+          <text class="record-unit">元</text>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">还没有利润快照，建议先录入成本和销售单价。</view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <text class="section-index">06</text>
+      <view>
+        <text class="section-title">最近成本记录</text>
+        <text class="section-desc">保留更轻的列表层级，只展示关键字段。</text>
+      </view>
+    </view>
+    <view wx:if="{{costs.length}}">
+      <view wx:for="{{costs}}" wx:key="_id" class="record-row record-row--soft">
+        <view class="record-copy">
+          <text class="record-title">{{item.bizDate}} · {{item.costType}}</text>
+          <text class="record-desc">{{item.speciesCode}} / {{item.note || '常规记录'}}</text>
+        </view>
+        <view class="record-metric">
+          <text class="record-value">{{item.amount}}</text>
+          <text class="record-unit">元</text>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">还没有成本记录，建议先录入一笔饲料或药品成本。</view>
+  </view>
+
+  <view class="section-card section-card--last">
+    <view class="section-heading">
+      <text class="section-index">07</text>
+      <view>
+        <text class="section-title">最近价格记录</text>
+        <text class="section-desc">延续参考图里偏克制的留白和细边界风格。</text>
+      </view>
+    </view>
+    <view wx:if="{{prices.length}}">
+      <view wx:for="{{prices}}" wx:key="_id" class="record-row record-row--soft">
+        <view class="record-copy">
+          <text class="record-title">{{item.priceDate}} · {{item.productName || item.speciesCode}}</text>
+          <text class="record-desc">来源 {{item.source || 'manual'}}</text>
+        </view>
+        <view class="record-metric">
+          <text class="record-value">{{item.price}}</text>
+          <text class="record-unit">元</text>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">还没有销售单价，建议先录入一个参考价格。</view>
+  </view>
+
+
+</view>

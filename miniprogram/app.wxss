@@ -1,0 +1,259 @@
+page {
+  --bg-deep: #081b1f;
+  --bg-card: #10292e;
+  --bg-soft: #14343b;
+  --line: rgba(143, 179, 169, 0.22);
+  --green-main: #1f8f55;
+  --green-soft: #73b09e;
+  --blue-main: #2e7cf6;
+  --warn: #f59e0b;
+  --danger: #dc2626;
+  --text-strong: #f7faf9;
+  --text-main: #d7e4df;
+  --text-soft: #8fb3a9;
+  background: linear-gradient(180deg, #081b1f 0%, #10292e 52%, #0d2227 100%);
+  color: var(--text-main);
+  font-family: 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  font-size: 24rpx;
+  box-sizing: border-box;
+}
+
+view,
+text,
+button,
+scroll-view,
+picker,
+input,
+textarea {
+  box-sizing: border-box;
+}
+
+.container {
+  min-height: 100vh;
+  padding: 32rpx 24rpx 160rpx;
+}
+
+.hero-card,
+.panel,
+.soft-panel {
+  border-radius: 30rpx;
+  border: 1rpx solid var(--line);
+}
+
+.hero-card {
+  position: relative;
+  padding: 40rpx 32rpx;
+  background: linear-gradient(145deg, rgba(23, 66, 57, 0.96), rgba(8, 27, 31, 0.98));
+  overflow: hidden;
+}
+
+.hero-card::after {
+  content: '';
+  position: absolute;
+  width: 240rpx;
+  height: 240rpx;
+  right: -60rpx;
+  top: -40rpx;
+  background: radial-gradient(circle, rgba(46, 124, 246, 0.28), transparent 70%);
+}
+
+.panel {
+  padding: 28rpx;
+  background: rgba(10, 32, 35, 0.88);
+}
+
+.soft-panel {
+  padding: 24rpx;
+  background: rgba(20, 52, 59, 0.62);
+}
+
+.section {
+  margin-top: 28rpx;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 20rpx;
+}
+
+.section-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.section-caption {
+  font-size: 22rpx;
+  color: var(--text-soft);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18rpx;
+}
+
+.kpi-value {
+  font-size: 56rpx;
+  line-height: 1.1;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.kpi-label,
+.muted,
+.tag {
+  font-size: 22rpx;
+  color: var(--text-soft);
+}
+
+.headline {
+  font-size: 54rpx;
+  line-height: 1.15;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.subline {
+  margin-top: 18rpx;
+  font-size: 24rpx;
+  line-height: 1.8;
+  color: var(--text-main);
+}
+
+.text-highlight {
+  color: #9fd3ba;
+}
+
+.btn-row {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 28rpx;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-ghost {
+  height: 84rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 34rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.btn-primary {
+  color: #081b1f;
+  background: linear-gradient(90deg, #73b09e, #2e7cf6);
+}
+
+.btn-secondary {
+  color: var(--text-strong);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+}
+
+.btn-ghost {
+  color: var(--green-soft);
+  background: rgba(31, 143, 85, 0.1);
+  border: 1rpx solid rgba(31, 143, 85, 0.24);
+}
+
+.form-card {
+  margin-top: 24rpx;
+  padding: 28rpx;
+  border-radius: 30rpx;
+  background: rgba(10, 32, 35, 0.9);
+  border: 1rpx solid var(--line);
+}
+
+.form-field {
+  margin-bottom: 22rpx;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 12rpx;
+  font-size: 22rpx;
+  color: var(--text-soft);
+}
+
+.form-input,
+.form-textarea {
+  width: 100%;
+  padding: 22rpx 24rpx;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1rpx solid rgba(255, 255, 255, 0.08);
+  color: var(--text-strong);
+}
+
+.form-textarea {
+  min-height: 180rpx;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.chip {
+  padding: 16rpx 22rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.chip--active {
+  color: #081b1f;
+  background: #9fd3ba;
+  border-color: #9fd3ba;
+}
+
+.list-card {
+  margin-top: 18rpx;
+  padding: 24rpx;
+  border-radius: 26rpx;
+  background: rgba(10, 32, 35, 0.78);
+  border: 1rpx solid rgba(255, 255, 255, 0.08);
+}
+
+.list-title {
+  font-size: 28rpx;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.list-desc {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: var(--text-main);
+}
+
+.status-strip {
+  display: inline-flex;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(31, 143, 85, 0.12);
+  color: #9fd3ba;
+  font-size: 20rpx;
+}
+
+.empty-copy {
+  padding: 26rpx 0;
+  font-size: 24rpx;
+  color: var(--text-soft);
+}

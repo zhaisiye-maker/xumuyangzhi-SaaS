@@ -1,0 +1,253 @@
+page {
+  background: #f5f1e8;
+}
+
+.reporting-page {
+  min-height: 100vh;
+  padding: 28rpx 24rpx 168rpx;
+  color: #0f2a2e;
+  font-family: 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+}
+
+.hero-card,
+.summary-board,
+.summary-card,
+.context-card,
+.section-card,
+.list-card,
+.range-chip {
+  box-sizing: border-box;
+}
+
+.hero-card {
+  padding: 40rpx 32rpx 116rpx;
+  border-radius: 42rpx;
+  background: linear-gradient(160deg, #17383b 0%, #29585c 62%, #d7c7a3 220%);
+  color: #f5f1e8;
+  box-shadow: 0 24rpx 64rpx rgba(15, 42, 46, 0.18);
+}
+
+.hero-top,
+.context-card,
+.section-heading,
+.list-top,
+.summary-board,
+.range-row {
+  display: flex;
+}
+
+.hero-top,
+.section-heading,
+.list-top {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18rpx;
+}
+
+.hero-badge,
+.mini-pill,
+.list-tag,
+.range-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+}
+
+.hero-badge {
+  padding: 10rpx 18rpx;
+  background: rgba(245, 241, 232, 0.14);
+  border: 1rpx solid rgba(245, 241, 232, 0.22);
+  font-size: 20rpx;
+}
+
+.hero-title {
+  display: block;
+  margin-top: 22rpx;
+  font-size: 52rpx;
+  line-height: 1.16;
+  font-weight: 700;
+}
+
+.hero-pill {
+  min-width: 148rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 28rpx;
+  background: rgba(245, 241, 232, 0.12);
+  border: 1rpx solid rgba(245, 241, 232, 0.2);
+}
+
+.hero-pill-label,
+.context-caption,
+.context-meta,
+.section-desc,
+.list-desc,
+.summary-label {
+  color: rgba(245, 241, 232, 0.78);
+}
+
+.hero-pill-value {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.hero-desc {
+  display: block;
+  margin-top: 20rpx;
+  font-size: 24rpx;
+  line-height: 1.8;
+  color: rgba(245, 241, 232, 0.82);
+}
+
+.range-row {
+  gap: 14rpx;
+  margin-top: 24rpx;
+  flex-wrap: wrap;
+}
+
+.range-chip {
+  min-width: 130rpx;
+  min-height: 62rpx;
+  padding: 0 22rpx;
+  background: rgba(245, 241, 232, 0.1);
+  border: 1rpx solid rgba(245, 241, 232, 0.18);
+  color: rgba(245, 241, 232, 0.86);
+  font-size: 22rpx;
+}
+
+.range-chip--active {
+  background: #f5f1e8;
+  color: #17383b;
+}
+
+.summary-board {
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin: -72rpx 16rpx 0 44rpx;
+}
+
+.summary-card {
+  width: calc(50% - 8rpx);
+  padding: 28rpx 24rpx;
+  border-radius: 30rpx;
+  background: #f9f4eb;
+  border: 1rpx solid rgba(23, 56, 59, 0.08);
+  box-shadow: 0 14rpx 34rpx rgba(15, 42, 46, 0.08);
+}
+
+.summary-card--raised {
+  margin-top: -18rpx;
+  background: #ffffff;
+}
+
+.summary-label {
+  display: block;
+  color: #6d746f;
+  font-size: 22rpx;
+}
+
+.summary-value {
+  display: block;
+  margin-top: 14rpx;
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #17383b;
+}
+
+.context-card,
+.section-card,
+.list-card {
+  margin-top: 24rpx;
+  border-radius: 34rpx;
+  background: #fffdf9;
+  border: 1rpx solid rgba(23, 56, 59, 0.08);
+  box-shadow: 0 12rpx 32rpx rgba(15, 42, 46, 0.05);
+}
+
+.context-card {
+  align-items: center;
+  justify-content: space-between;
+  padding: 28rpx 30rpx;
+}
+
+.context-caption,
+.context-meta,
+.section-desc,
+.list-desc {
+  font-size: 22rpx;
+  color: #6d746f;
+}
+
+.context-value,
+.section-title,
+.list-title {
+  display: block;
+  color: #17383b;
+}
+
+.context-value {
+  margin-top: 10rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.section-card {
+  padding: 30rpx;
+}
+
+.section-card--accent {
+  background: linear-gradient(180deg, #fffdf9 0%, #f4efe4 100%);
+}
+
+.section-card--last {
+  margin-bottom: 8rpx;
+}
+
+.section-title {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.section-desc {
+  margin-top: 8rpx;
+}
+
+.mini-pill,
+.list-tag {
+  min-height: 48rpx;
+  padding: 0 18rpx;
+  background: #17383b;
+  color: #f5f1e8;
+  font-size: 20rpx;
+}
+
+.stack-list {
+  margin-top: 24rpx;
+}
+
+.list-card {
+  margin-top: 16rpx;
+  padding: 24rpx;
+}
+
+.list-card--soft {
+  background: #f7f2e8;
+}
+
+.list-title {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.list-desc {
+  margin-top: 10rpx;
+  line-height: 1.7;
+}
+
+.text-link {
+  color: #1d4d4f;
+  font-size: 24rpx;
+  font-weight: 600;
+}

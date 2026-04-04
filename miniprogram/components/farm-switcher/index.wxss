@@ -1,0 +1,47 @@
+.switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 28rpx 30rpx;
+  border-radius: 30rpx;
+  background: #ffffff;
+  border: 1rpx solid #ebebef;
+  box-shadow: 0 14rpx 36rpx rgba(17, 17, 17, 0.05);
+}
+
+.switcher-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.switcher-label {
+  display: block;
+  font-size: 20rpx;
+  color: #8d8d92;
+}
+
+.switcher-value {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 30rpx;
+  color: #111111;
+  font-weight: 600;
+}
+
+.switcher-trailing {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.switcher-meta {
+  font-size: 22rpx;
+  color: #6e6e73;
+}
+
+.switcher-arrow {
+  font-size: 34rpx;
+  line-height: 1;
+  color: #c1c1c7;
+}

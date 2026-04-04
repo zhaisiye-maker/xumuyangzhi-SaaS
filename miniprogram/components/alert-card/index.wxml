@@ -1,0 +1,11 @@
+<view class="alert-card level-{{item.severity || 'LOW'}}">
+  <view class="alert-head">
+    <text class="alert-title">{{item.title}}</text>
+    <text class="alert-status">{{item.status || 'OPEN'}}</text>
+  </view>
+  <text class="alert-message">{{item.message || item.suggestion || '等待补充说明'}}</text>
+  <view class="alert-foot">
+    <text class="alert-meta">{{item.speciesCode || '通用'}} · {{item.farmId || '全场'}}</text>
+    <view class="alert-action" bindtap="handleTap">处理闭环</view>
+  </view>
+</view>

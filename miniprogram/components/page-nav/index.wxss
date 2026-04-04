@@ -1,0 +1,51 @@
+.page-nav {
+  position: fixed;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 24rpx;
+  display: flex;
+  justify-content: space-between;
+  padding: 18rpx 24rpx;
+  border-radius: 32rpx;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24rpx);
+  border: 1rpx solid #e5e5ea;
+  box-shadow: 0 16rpx 36rpx rgba(17, 17, 17, 0.08);
+  z-index: 20;
+}
+
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  opacity: 0.72;
+}
+
+.nav-item--active {
+  opacity: 1;
+}
+
+.nav-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 999rpx;
+  background: rgba(17, 17, 17, 0.18);
+}
+
+.nav-item--active .nav-dot {
+  background: #111111;
+  box-shadow: 0 0 12rpx rgba(17, 17, 17, 0.16);
+}
+
+.nav-label {
+  font-size: 22rpx;
+  color: #6e6e73;
+}
+
+.nav-item--active .nav-label {
+  color: #111111;
+  font-weight: 600;
+}
+

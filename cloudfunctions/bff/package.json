@@ -1,0 +1,11 @@
+{
+  "name": "bff",
+  "version": "1.0.0",
+  "description": "智慧养殖 SaaS 业务 BFF 云函数",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "latest",
+    "wx-server-sdk": "latest"
+  },
+  "license": "ISC"
+}

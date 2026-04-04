@@ -1,0 +1,131 @@
+<view class="messages-page">
+  <view class="hero-panel">
+    <view class="hero-top">
+      <view>
+        <text class="hero-badge">{{roleLabel}}消息中心</text>
+        <text class="hero-title">统一维护站内消息、订阅授权与服务号推送</text>
+      </view>
+      <view class="hero-pill">
+        <text class="hero-pill-label">未读</text>
+        <text class="hero-pill-value">{{unreadCount}}</text>
+      </view>
+    </view>
+    <text class="hero-desc">{{heroDesc}}</text>
+    <view class="hero-meta-row">
+      <view class="hero-meta-chip">UNIONID {{unionidStatusText}}</view>
+      <view class="hero-meta-chip">{{channelCountText}}</view>
+    </view>
+  </view>
+
+  <view class="section-card section-card--accent">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">消息接收通道</text>
+        <text class="section-desc">默认先走站内消息，外发消息需要模板 ID 与渠道绑定。</text>
+      </view>
+      <view class="text-action" bindtap="saveBinding">保存绑定</view>
+    </view>
+    <view class="channel-row">
+      <view
+        wx:for="{{channelOptions}}"
+        wx:key="code"
+        class="channel-chip {{item.activeClass}}"
+        data-code="{{item.code}}"
+        bindtap="toggleChannel"
+      >
+        {{item.label}}
+      </view>
+    </view>
+    <view class="form-grid">
+      <view class="field-card">
+        <text class="field-label">接收人显示名</text>
+        <input class="field-input" data-field="displayName" value="{{bindingForm.displayName}}" bindinput="handleInput" placeholder="用于消息摘要显示" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">服务号 OpenID</text>
+        <input class="field-input" data-field="officialOpenid" value="{{bindingForm.officialOpenid}}" bindinput="handleInput" placeholder="同主体服务号下的用户 OpenID" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">服务号 AppID</text>
+        <input class="field-input" data-field="officialAppId" value="{{bindingForm.officialAppId}}" bindinput="handleInput" placeholder="服务号 AppID" placeholder-class="field-placeholder" />
+      </view>
+    </view>
+    <view class="action-row">
+      <view class="action-button action-button--dark" bindtap="requestSubscribe">申请订阅消息</view>
+      <view wx:if="{{canEditRules}}" class="action-button" bindtap="seedRules">初始化通知策略</view>
+    </view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">通知策略</text>
+        <text class="section-desc">站内默认开启；老板可在这里补齐模板 ID、落地页和冷却时间。</text>
+      </view>
+    </view>
+    <view wx:if="{{hasRules}}" class="stack-list">
+      <view wx:for="{{rules}}" wx:key="_id" wx:for-index="index" class="rule-card">
+        <view class="rule-top">
+          <view>
+            <text class="rule-title">{{item.eventLabel}} · {{item.roleDisplay}}</text>
+            <text class="rule-subtitle">{{item.channelLabel}} · {{item.scheduleText}} · 冷却 {{item.draftCooldownMinutes}} 分钟</text>
+          </view>
+          <text class="rule-status {{item.statusClass}}">{{item.statusText}}</text>
+        </view>
+        <text class="rule-desc">模板 {{item.templateDisplay}} · 落地页 {{item.pageDisplay}}</text>
+        <view wx:if="{{canEditRules}}" class="form-grid form-grid--tight">
+          <view class="field-card field-card--compact">
+            <view class="field-switch-row">
+              <view>
+                <text class="field-label">启用该规则</text>
+                <text class="field-helper">外发通道启用前需先配置模板 ID</text>
+              </view>
+              <switch color="#17383b" checked="{{item.draftEnabled}}" data-index="{{index}}" bindchange="handleRuleEnabledChange" />
+            </view>
+          </view>
+          <view class="field-card field-card--compact">
+            <text class="field-label">模板 ID</text>
+            <input class="field-input" data-index="{{index}}" data-field="draftTemplateId" value="{{item.draftTemplateId}}" bindinput="handleRuleInput" placeholder="外发通道必填；站内消息可留空" placeholder-class="field-placeholder" />
+          </view>
+          <view wx:if="{{item.isMiniProgramChannel}}" class="field-card field-card--compact">
+            <text class="field-label">小程序落地页</text>
+            <input class="field-input" data-index="{{index}}" data-field="draftMiniprogramPage" value="{{item.draftMiniprogramPage}}" bindinput="handleRuleInput" placeholder="例如：/pages/reporting/index" placeholder-class="field-placeholder" />
+          </view>
+          <view class="field-card field-card--compact">
+            <text class="field-label">冷却时间（分钟）</text>
+            <input class="field-input" type="number" data-index="{{index}}" data-field="draftCooldownMinutes" value="{{item.draftCooldownMinutes}}" bindinput="handleRuleInput" placeholder="避免重复轰炸" placeholder-class="field-placeholder" />
+          </view>
+          <view class="action-row action-row--compact">
+            <view class="action-button action-button--dark action-button--small" data-index="{{index}}" bindtap="saveRule">保存该规则</view>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view wx:elif="{{canEditRules}}" class="empty-copy">还没有通知策略，先点击“初始化通知策略”，再逐条补模板配置。</view>
+    <view wx:else class="empty-copy">当前账号仅可查看自己的消息收件箱，通知策略由老板统一维护。</view>
+  </view>
+
+  <view class="section-card section-card--last">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">最近消息</text>
+        <text class="section-desc">消息已支持站内存档，后续外发失败也能回到这里追踪。</text>
+      </view>
+    </view>
+    <view wx:if="{{hasMessages}}">
+      <view wx:for="{{messages}}" wx:key="_id" class="message-card {{item.cardClass}}">
+        <view class="message-top">
+          <text class="message-title">{{item.title}}</text>
+          <text class="message-tag">{{item.eventType}}</text>
+        </view>
+        <text class="message-desc">{{item.content}}</text>
+        <view class="message-bottom">
+          <text class="message-time">{{item.createdAt}}</text>
+          <text wx:if="{{item.showMarkRead}}" class="text-action" data-id="{{item._id}}" bindtap="markRead">标记已读</text>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">当前还没有消息，定时任务生成日报或预警后会自动写入这里。</view>
+  </view>
+</view>
+

@@ -1,0 +1,16 @@
+<view class="chart-panel">
+  <view class="chart-head">
+    <text class="chart-title">{{title}}</text>
+    <text class="chart-subtitle">{{subtitle}}</text>
+  </view>
+  <view wx:if="{{computedPoints.length}}" class="chart-list">
+    <view wx:for="{{computedPoints}}" wx:key="label" class="chart-row">
+      <text class="chart-label">{{item.label}}</text>
+      <view class="chart-track">
+        <view class="chart-bar" style="width: {{item.width}}"></view>
+      </view>
+      <text class="chart-value">{{item.value}}</text>
+    </view>
+  </view>
+  <view wx:else class="chart-empty">暂无趋势数据</view>
+</view>

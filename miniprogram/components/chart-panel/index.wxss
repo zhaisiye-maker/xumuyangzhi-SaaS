@@ -1,0 +1,60 @@
+ .chart-panel {
+  padding: 28rpx;
+  border-radius: 30rpx;
+  background: rgba(10, 32, 35, 0.88);
+  border: 1rpx solid rgba(115, 176, 158, 0.24);
+}
+
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.chart-title {
+  font-size: 28rpx;
+  color: #f7faf9;
+  font-weight: 600;
+}
+
+.chart-subtitle {
+  font-size: 20rpx;
+  color: #8fb3a9;
+}
+
+.chart-list {
+  margin-top: 24rpx;
+}
+
+.chart-row {
+  display: grid;
+  grid-template-columns: 120rpx 1fr 80rpx;
+  gap: 16rpx;
+  align-items: center;
+  margin-bottom: 18rpx;
+}
+
+.chart-label,
+.chart-value,
+.chart-empty {
+  font-size: 22rpx;
+  color: #d7e4df;
+}
+
+.chart-track {
+  height: 14rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.chart-bar {
+  height: 100%;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #1f8f55, #2e7cf6);
+}
+
+.chart-empty {
+  margin-top: 22rpx;
+  color: #8fb3a9;
+}

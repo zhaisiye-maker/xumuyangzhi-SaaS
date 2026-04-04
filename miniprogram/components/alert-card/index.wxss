@@ -1,0 +1,49 @@
+ .alert-card {
+  padding: 28rpx;
+  border-radius: 28rpx;
+  background: rgba(10, 32, 35, 0.88);
+  border: 1rpx solid rgba(255, 255, 255, 0.08);
+}
+
+.level-HIGH {
+  border-color: rgba(220, 38, 38, 0.48);
+}
+
+.level-MEDIUM {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.alert-head,
+.alert-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.alert-title {
+  font-size: 28rpx;
+  color: #f7faf9;
+  font-weight: 600;
+}
+
+.alert-status,
+.alert-meta {
+  font-size: 20rpx;
+  color: #8fb3a9;
+}
+
+.alert-message {
+  display: block;
+  margin: 20rpx 0 24rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: #d7e4df;
+}
+
+.alert-action {
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  color: #081b1f;
+  background: #73b09e;
+}

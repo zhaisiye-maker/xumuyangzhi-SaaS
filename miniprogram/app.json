@@ -1,0 +1,52 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/onboarding/index",
+    "pages/workbench/index",
+    "pages/monitor/index",
+    "pages/alerts/index",
+    "pages/analysis/index",
+    "pages/config-center/index",
+    "pages/reporting/index",
+    "pages/ai-advisor/index",
+    "pages/messages/index"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#f5f5f7",
+    "navigationBarTitleText": "牧云智养",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f5f7"
+  },
+  "tabBar": {
+    "color": "#8d8d92",
+    "selectedColor": "#111111",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/workbench/index",
+        "text": "工作台"
+      },
+      {
+        "pagePath": "pages/monitor/index",
+        "text": "监控"
+      },
+      {
+        "pagePath": "pages/alerts/index",
+        "text": "预警"
+      },
+      {
+        "pagePath": "pages/analysis/index",
+        "text": "分析"
+      },
+      {
+        "pagePath": "pages/config-center/index",
+        "text": "配置"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

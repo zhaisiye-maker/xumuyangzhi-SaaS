@@ -1,0 +1,8 @@
+<view class="metric-card {{highlight ? 'metric-card--highlight' : ''}}">
+  <text class="metric-title">{{title}}</text>
+  <view class="metric-main">
+    <text class="metric-value">{{value}}</text>
+    <text class="metric-unit">{{unit}}</text>
+  </view>
+  <text class="metric-trend">{{trend}}</text>
+</view>

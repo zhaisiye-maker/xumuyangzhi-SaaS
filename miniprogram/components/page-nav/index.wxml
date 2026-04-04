@@ -1,0 +1,13 @@
+<view class="page-nav">
+  <view
+    wx:for="{{items}}"
+    wx:key="key"
+    class="nav-item {{active === item.key ? 'nav-item--active' : ''}}"
+    data-path="{{item.path}}"
+    data-key="{{item.key}}"
+    bindtap="navigate"
+  >
+    <view class="nav-dot"></view>
+    <text class="nav-label">{{item.label}}</text>
+  </view>
+</view>

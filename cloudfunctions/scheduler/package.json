@@ -1,0 +1,10 @@
+{
+  "name": "scheduler",
+  "version": "1.0.0",
+  "description": "智慧养殖异步任务云函数",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  },
+  "license": "ISC"
+}

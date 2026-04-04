@@ -1,0 +1,10 @@
+{
+  "name": "seedTemplates",
+  "version": "1.0.0",
+  "description": "智慧养殖模板初始化云函数",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  },
+  "license": "ISC"
+}

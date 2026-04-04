@@ -1,0 +1,113 @@
+<view class="reporting-page">
+  <view class="hero-card">
+    <view class="hero-top">
+      <view class="hero-copy">
+        <text class="hero-badge">{{roleLabel}}报表</text>
+        <text class="hero-title">把养殖员、场长、老板三种层级汇聚到同一套分级看板</text>
+      </view>
+      <view class="hero-pill">
+        <text class="hero-pill-label">开放预警</text>
+        <text class="hero-pill-value">{{dashboard.summary.openAlertCount}}</text>
+      </view>
+    </view>
+    <text class="hero-desc">当前页面默认按角色自动裁剪字段：技术员看个人执行，场长看场区执行，老板看企业全局。</text>
+    <view class="range-row">
+      <view
+        wx:for="{{rangeOptions}}"
+        wx:key="code"
+        class="range-chip {{item.activeClass}}"
+        data-code="{{item.code}}"
+        bindtap="switchRange"
+      >
+        {{item.label}}
+      </view>
+    </view>
+  </view>
+
+  <view class="summary-board">
+    <view class="summary-card">
+      <text class="summary-label">场区数</text>
+      <text class="summary-value">{{dashboard.summary.farmCount}}</text>
+    </view>
+    <view class="summary-card summary-card--raised">
+      <text class="summary-label">养殖单元</text>
+      <text class="summary-value">{{dashboard.summary.unitCount}}</text>
+    </view>
+    <view class="summary-card">
+      <text class="summary-label">任务完成率</text>
+      <text class="summary-value">{{dashboard.summary.taskCompletionRateText}}</text>
+    </view>
+    <view class="summary-card">
+      <text class="summary-label">利润估值</text>
+      <text class="summary-value">{{dashboard.summary.profitEstimate}}</text>
+    </view>
+  </view>
+
+  <picker mode="selector" range="{{farmLabels}}" value="{{currentFarmIndex}}" bindchange="handleFarmPickerChange" disabled="{{!farms.length}}">
+    <view class="context-card">
+      <view>
+        <text class="context-caption">当前场区</text>
+        <text class="context-value">{{currentFarmLabel}}</text>
+      </view>
+      <text class="context-meta">{{farmHintText}}</text>
+    </view>
+  </picker>
+
+  <chart-panel title="指标均值趋势" subtitle="按日聚合" points="{{dashboard.metricTrend}}" />
+  <chart-panel title="预警数量趋势" subtitle="近周期风险波动" points="{{dashboard.alertTrend}}" />
+
+  <view wx:if="{{farmReport}}" class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">场区执行画像</text>
+        <text class="section-desc">聚焦场长对所辖养殖员的执行表现与风险分布。</text>
+      </view>
+      <view class="mini-pill">{{farmReport.summary.highAlertCount}} 高风险</view>
+    </view>
+    <view class="stack-list">
+      <view wx:for="{{farmReport.subordinateStats}}" wx:key="memberId" class="list-card">
+        <view class="list-top">
+          <text class="list-title">{{item.displayName}}</text>
+          <text class="list-tag">{{item.roleLabel}}</text>
+        </view>
+        <text class="list-desc">录入 {{item.metricCount}} 条 · 任务 {{item.taskDoneCount}} / {{item.taskTotal}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tenantReport}}" class="section-card section-card--accent">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">企业总览</text>
+        <text class="section-desc">按利润与预警综合排序，给老板一个更清晰的全局风险视角。</text>
+      </view>
+      <view class="mini-pill">{{tenantReport.summary.memberCount}} 成员</view>
+    </view>
+    <view class="stack-list">
+      <view wx:for="{{tenantReport.farmRanking}}" wx:key="farmId" class="list-card list-card--soft">
+        <view class="list-top">
+          <text class="list-title">{{item.farmName}}</text>
+          <text class="list-tag">利润 {{item.latestProfit}}</text>
+        </view>
+        <text class="list-desc">开放预警 {{item.openAlertCount}} 条 · 高风险 {{item.highAlertCount}} 条</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{hasReportSnapshots}}" class="section-card section-card--last">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">日报快照</text>
+        <text class="section-desc">供消息推送与管理复盘复用。</text>
+      </view>
+      <view class="text-link" bindtap="goMessages">消息中心</view>
+    </view>
+    <view class="stack-list">
+      <view wx:for="{{reportSnapshots}}" wx:key="_id" class="list-card">
+        <text class="list-title">{{item.dateKey}} · {{item.scopeTypeLabel}}</text>
+        <text class="list-desc">开放预警 {{item.openAlertCount}} 条，完成率 {{item.taskCompletionRateText}}</text>
+      </view>
+    </view>
+  </view>
+</view>
+

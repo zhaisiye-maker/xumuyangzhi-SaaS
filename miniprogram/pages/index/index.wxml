@@ -1,0 +1,80 @@
+<view class="landing-page">
+  <view class="landing-hero">
+    <text class="landing-badge">牧云智养 / CloudBase</text>
+    <text class="landing-title">更接近苹果工具应用的养殖控制台首页</text>
+    <text class="landing-desc">首页负责建立第一印象，底部菜单承接高频业务区，避免进入子页面后失去清晰入口。</text>
+    <view class="landing-actions">
+      <view class="landing-btn landing-btn--primary" bindtap="handlePrimary">{{session && !session.needsOnboarding ? '进入工作台' : '创建首个租户'}}</view>
+      <view class="landing-btn landing-btn--secondary" bindtap="handleRetry">刷新会话</view>
+    </view>
+  </view>
+
+  <view class="landing-status-card">
+    <text class="landing-status-label">启动状态</text>
+    <view wx:if="{{loading}}" class="landing-status-copy">正在恢复租户上下文与角色权限…</view>
+    <view wx:elif="{{error}}" class="landing-status-copy">{{error}}</view>
+    <view wx:else class="landing-status-grid">
+      <view class="landing-status-item">
+        <text class="landing-status-item-label">当前租户</text>
+        <text class="landing-status-item-value">{{session.currentTenantId ? '已识别' : '未创建'}}</text>
+      </view>
+      <view class="landing-status-divider"></view>
+      <view class="landing-status-item landing-status-item--right">
+        <text class="landing-status-item-label">引导状态</text>
+        <text class="landing-status-item-value">{{session.needsOnboarding ? '待初始化' : '就绪'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="landing-section">
+    <view class="landing-section-header">
+      <text class="landing-section-title">主功能入口</text>
+      <text class="landing-section-caption">底部菜单覆盖高频模块，首页保留首次进入与全局分发</text>
+    </view>
+
+    <view class="landing-feature-card" data-path="/pages/workbench/index" bindtap="handleFeatureTap">
+      <view class="landing-feature-copy">
+        <text class="landing-feature-title">工作台</text>
+        <text class="landing-feature-desc">默认承接今日任务、场区总览和关键经营快照。</text>
+        <text class="landing-feature-meta">建议作为进入业务后的第一个落点</text>
+      </view>
+      <text class="landing-feature-arrow">进入</text>
+    </view>
+
+    <view class="landing-feature-card" data-path="/pages/monitor/index" bindtap="handleFeatureTap">
+      <view class="landing-feature-copy">
+        <text class="landing-feature-title">实时监控</text>
+        <text class="landing-feature-desc">查看场区脉冲、切换养殖单元并快速补录现场指标。</text>
+        <text class="landing-feature-meta">适合巡场、补录和日常监测</text>
+      </view>
+      <text class="landing-feature-arrow">进入</text>
+    </view>
+
+    <view class="landing-feature-card" data-path="/pages/alerts/index" bindtap="handleFeatureTap">
+      <view class="landing-feature-copy">
+        <text class="landing-feature-title">预警任务</text>
+        <text class="landing-feature-desc">按风险等级筛选待处理项，并直接完成闭环。</text>
+        <text class="landing-feature-meta">适合老板、场长快速盯风险</text>
+      </view>
+      <text class="landing-feature-arrow">进入</text>
+    </view>
+
+    <view class="landing-feature-card" data-path="/pages/analysis/index" bindtap="handleFeatureTap">
+      <view class="landing-feature-copy">
+        <text class="landing-feature-title">经营分析</text>
+        <text class="landing-feature-desc">录入成本和价格，快速生成利润快照与经营记录。</text>
+        <text class="landing-feature-meta">适合按日复盘利润表现</text>
+      </view>
+      <text class="landing-feature-arrow">进入</text>
+    </view>
+
+    <view class="landing-feature-card" data-path="/pages/config-center/index" bindtap="handleFeatureTap">
+      <view class="landing-feature-copy">
+        <text class="landing-feature-title">配置中心</text>
+        <text class="landing-feature-desc">管理场区、单元、物种能力包、指标、阶段与规则。</text>
+        <text class="landing-feature-meta">适合低频但关键的初始化与运营配置</text>
+      </view>
+      <text class="landing-feature-arrow">进入</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,103 @@
+<view class="advisor-page">
+  <view class="hero-card">
+    <view class="hero-top">
+      <view>
+        <text class="hero-badge">{{roleLabel}}研判</text>
+        <text class="hero-title">把天气、任务与预警压成一张可执行的 AI 决策卡</text>
+      </view>
+      <view class="risk-pill risk-pill--{{advisor.riskLevel}}">
+        <text class="risk-pill-label">风险分</text>
+        <text class="risk-pill-value">{{advisor.riskScore}}</text>
+      </view>
+    </view>
+    <text class="hero-desc">规则引擎先给出结构化建议，确认可执行后再用大模型生成更自然的中文建议。</text>
+    <view class="hero-actions">
+      <view class="hero-button hero-button--solid" bindtap="refreshAdvisor">刷新研判</view>
+      <view class="hero-button" bindtap="generateAiText">{{aiButtonLabel}}</view>
+    </view>
+  </view>
+
+  <picker mode="selector" range="{{farmLabels}}" value="{{currentFarmIndex}}" bindchange="handleFarmPickerChange" disabled="{{!farms.length}}">
+    <view class="context-card">
+      <view>
+        <text class="context-caption">当前场区</text>
+        <text class="context-value">{{currentFarmLabel}}</text>
+      </view>
+      <text class="context-meta">{{advisor.generatedAt}}</text>
+    </view>
+  </picker>
+
+  <view class="weather-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">天气因子</text>
+        <text class="section-desc">支持真实天气快照，缺少坐标时自动降级到场区画像天气。</text>
+      </view>
+      <text class="section-chip">{{advisor.weatherSource}}</text>
+    </view>
+    <view class="weather-grid">
+      <view class="weather-item">
+        <text class="weather-label">温度</text>
+        <text class="weather-value">{{advisor.weatherTemperature}}℃</text>
+      </view>
+      <view class="weather-item weather-item--offset">
+        <text class="weather-label">湿度</text>
+        <text class="weather-value">{{advisor.weatherHumidity}}%</text>
+      </view>
+      <view class="weather-item">
+        <text class="weather-label">天气</text>
+        <text class="weather-value">{{advisor.weatherText}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">结构化建议</text>
+        <text class="section-desc">这部分会被持久化，可直接用于消息推送和日报摘要。</text>
+      </view>
+      <text class="section-chip">{{advisor.structuredAdviceCount}} 条</text>
+    </view>
+    <view wx:if="{{advisor.structuredAdviceCount}}" class="advice-list">
+      <view wx:for="{{advisor.structuredAdvice}}" wx:key="code" class="advice-card">
+        <text class="advice-title">{{item.title}}</text>
+        <text class="advice-reason">{{item.reason}}</text>
+        <text class="advice-action">建议动作：{{item.action}}</text>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">当前暂无结构化建议。</view>
+  </view>
+
+  <view class="section-card section-card--accent">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">AI 总结</text>
+        <text class="section-desc">使用小程序 AI 扩展生成自然语言解释。</text>
+      </view>
+      <text class="section-chip">{{aiStatusText}}</text>
+    </view>
+    <text class="ai-copy">{{aiDisplayText}}</text>
+
+  </view>
+
+  <view class="section-card section-card--last">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">最近研判记录</text>
+        <text class="section-desc">方便场长和老板回看高风险节点。</text>
+      </view>
+    </view>
+    <view wx:if="{{records.length}}">
+      <view wx:for="{{records}}" wx:key="_id" class="history-card">
+        <view class="history-top">
+          <text class="history-title">{{item.generatedAt}}</text>
+          <text class="history-tag history-tag--{{item.riskLevel}}">{{item.riskLevel}}</text>
+        </view>
+        <text class="history-desc">风险分 {{item.riskScore}} · {{item.firstAdviceTitle}}</text>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">还没有历史研判记录。</view>
+  </view>
+</view>
+

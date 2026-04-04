@@ -1,0 +1,314 @@
+<view class="config-page">
+  <view class="hero-panel">
+    <view class="hero-top">
+      <view class="hero-copy-block">
+        <text class="hero-tag">{{roleLabel || '技术员'}}操作面</text>
+        <text class="hero-title">配置中心总览</text>
+      </view>
+      <view class="hero-pill">
+        <text class="hero-pill-label">已启用物种</text>
+        <text class="hero-pill-value">{{configs.length}}</text>
+      </view>
+    </view>
+    <text class="hero-desc">统一维护场区资料、天气定位、物种能力包与告警规则，确保监测、AI 决策和消息推送共用一套配置基线。</text>
+    <view class="hero-meta-row">
+      <view class="hero-meta-card">
+        <text class="hero-meta-label">当前场区</text>
+        <text class="hero-meta-value">{{currentFarmName || '请先创建场区'}}</text>
+      </view>
+      <view class="hero-meta-card">
+        <text class="hero-meta-label">默认物种</text>
+        <text class="hero-meta-value">{{selectedSpeciesLabel || '未选择'}}</text>
+      </view>
+      <view class="hero-meta-card">
+        <text class="hero-meta-label">天气定位</text>
+        <text class="hero-meta-value">{{locationReady ? '已就绪' : '待补坐标'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="summary-board">
+    <view class="summary-item">
+      <text class="summary-item-label">养殖场</text>
+      <text class="summary-item-value">{{farms.length}}</text>
+    </view>
+    <view class="summary-item">
+      <text class="summary-item-label">养殖单元</text>
+      <text class="summary-item-value">{{units.length}}</text>
+    </view>
+    <view class="summary-item">
+      <text class="summary-item-label">指标定义</text>
+      <text class="summary-item-value">{{indicators.length}}</text>
+    </view>
+    <view class="summary-item">
+      <text class="summary-item-label">规则定义</text>
+      <text class="summary-item-value">{{rules.length}}</text>
+    </view>
+  </view>
+
+  <view class="context-card">
+    <view>
+      <text class="context-caption">运营上下文</text>
+      <text class="context-value">{{currentFarmName || '暂未选择场区'}}</text>
+    </view>
+    <text class="context-meta">{{canManage ? '可切换场区并继续编辑配置' : '当前账号为只读视角'}}</text>
+  </view>
+
+  <view class="switcher-shell">
+    <farm-switcher farms="{{farms}}" value="{{context.farmId}}" bind:change="handleFarmChange" />
+  </view>
+
+  <view class="section-card section-card--accent">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">一键导入物种能力包</text>
+        <text class="section-desc">默认指标、阶段与预警规则会一起落库</text>
+      </view>
+      <text class="section-badge">{{bootstrapSpeciesCode}}</text>
+    </view>
+    <view class="species-chip-row">
+      <view
+        wx:for="{{templates}}"
+        wx:key="speciesCode"
+        class="species-chip {{bootstrapSpeciesCode === item.speciesCode ? 'species-chip--active' : ''}}"
+        data-code="{{item.speciesCode}}"
+        bindtap="selectSpecies"
+      >
+        {{item.displayName || item.speciesCode}}
+      </view>
+    </view>
+    <view wx:if="{{configs.length}}" class="helper-copy">当前已启用：{{enabledSpeciesLabel}}</view>
+    <view wx:else class="helper-copy">建议先导入一个主营物种，再继续创建单元、指标与规则。</view>
+    <view wx:if="{{canManage}}" class="action-button action-button--dark" bindtap="bootstrapSpecies">导入当前物种默认配置</view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">当前租户资产概览</text>
+        <text class="section-desc">闭环是否完整，一眼可见</text>
+      </view>
+    </view>
+    <view class="asset-list">
+      <view class="asset-card">
+        <text class="asset-label">养殖场</text>
+        <text class="asset-value">{{farms.length}}</text>
+        <text class="asset-desc">当前场区：{{currentFarmName || '未选择'}}</text>
+      </view>
+      <view class="asset-card">
+        <text class="asset-label">养殖单元</text>
+        <text class="asset-value">{{units.length}}</text>
+        <text class="asset-desc">{{units.length ? '已可用于监测录入。' : '请先创建至少一个养殖单元。'}}</text>
+      </view>
+      <view class="asset-card">
+        <text class="asset-label">指标定义</text>
+        <text class="asset-value">{{indicators.length}}</text>
+        <text class="asset-desc">用于渲染监控看板与快速录入。</text>
+      </view>
+      <view class="asset-card">
+        <text class="asset-label">阶段定义</text>
+        <text class="asset-value">{{stages.length}}</text>
+        <text class="asset-desc">支持按生长周期绑定不同阈值。</text>
+      </view>
+      <view class="asset-card">
+        <text class="asset-label">规则定义</text>
+        <text class="asset-value">{{rules.length}}</text>
+        <text class="asset-desc">写入监测后会自动检查并生成预警。</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{!canManage}}" class="section-card section-card--highlight">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">当前为只读视角</text>
+        <text class="section-desc">老板 / 场长可继续创建场区、单元与规则</text>
+      </view>
+    </view>
+    <view class="helper-copy">你仍然可以查看当前租户资产概览，但新增和编辑配置需要更高权限账号。</view>
+  </view>
+
+  <view wx:if="{{canManage}}" class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">场区资料与天气定位</text>
+        <text class="section-desc">当前场区可直接编辑；经纬度保存后，天气同步会优先走真实坐标。</text>
+      </view>
+      <text class="section-badge">{{locationReady ? '天气已就绪' : '待补坐标'}}</text>
+    </view>
+    <view wx:if="{{currentFarm}}" class="helper-copy">当前选中：{{currentFarm.farmName}} · {{farmForm.address || '未填写详细地址'}} · {{locationReady ? '已配置经纬度' : '填写经纬度后可启用真实天气'}}。</view>
+    <view wx:else class="helper-copy">还没有场区时，可直接填写下列表单创建首个场区。</view>
+    <view class="form-grid">
+      <view class="field-card">
+        <text class="field-label">养殖场名称</text>
+        <input class="field-input" data-group="farmForm" data-field="farmName" value="{{farmForm.farmName}}" bindinput="handleInput" placeholder="例如：华东一号场" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">区域</text>
+        <input class="field-input" data-group="farmForm" data-field="region" value="{{farmForm.region}}" bindinput="handleInput" placeholder="例如：江苏·盐城" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">详细地址</text>
+        <input class="field-input" data-group="farmForm" data-field="address" value="{{farmForm.address}}" bindinput="handleInput" placeholder="用于服务号摘要与现场定位" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">负责人</text>
+        <input class="field-input" data-group="farmForm" data-field="managerName" value="{{farmForm.managerName}}" bindinput="handleInput" placeholder="例如：张场长" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">负责人手机号</text>
+        <input class="field-input" type="number" data-group="farmForm" data-field="managerMobile" value="{{farmForm.managerMobile}}" bindinput="handleInput" placeholder="用于线下联系与责任确认" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">纬度</text>
+        <input class="field-input" type="digit" data-group="farmForm" data-field="lat" value="{{farmForm.lat}}" bindinput="handleInput" placeholder="-90 ~ 90，例如：33.381231" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">经度</text>
+        <input class="field-input" type="digit" data-group="farmForm" data-field="lng" value="{{farmForm.lng}}" bindinput="handleInput" placeholder="-180 ~ 180，例如：120.168453" placeholder-class="field-placeholder" />
+      </view>
+    </view>
+    <view class="action-row">
+      <view wx:if="{{currentFarm}}" class="action-button action-button--dark action-button--inline" bindtap="saveCurrentFarm">保存当前场区</view>
+      <view class="action-button action-button--light action-button--inline" bindtap="saveFarm">按当前表单创建新场区</view>
+    </view>
+  </view>
+
+  <view wx:if="{{canManage}}" class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">新增养殖单元</text>
+        <text class="section-desc">闭环录入的真实载体</text>
+      </view>
+    </view>
+    <view class="form-grid">
+      <view class="field-card">
+        <text class="field-label">单元名称</text>
+        <input class="field-input" data-group="unitForm" data-field="unitName" value="{{unitForm.unitName}}" bindinput="handleInput" placeholder="例如：A1 栋育肥区" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">物种编码</text>
+        <input class="field-input" data-group="unitForm" data-field="speciesCode" value="{{unitForm.speciesCode}}" bindinput="handleInput" placeholder="pig / shrimp / fish" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">阶段编码</text>
+        <input class="field-input" data-group="unitForm" data-field="stageCode" value="{{unitForm.stageCode}}" bindinput="handleInput" placeholder="nursery / grow / finish" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">当前存栏</text>
+        <input class="field-input" type="digit" data-group="unitForm" data-field="quantity" value="{{unitForm.quantity}}" bindinput="handleInput" placeholder="输入当前数量" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">设计容量</text>
+        <input class="field-input" type="digit" data-group="unitForm" data-field="capacity" value="{{unitForm.capacity}}" bindinput="handleInput" placeholder="输入设计容量" placeholder-class="field-placeholder" />
+      </view>
+    </view>
+    <view class="action-button action-button--dark" bindtap="saveUnit">创建养殖单元</view>
+  </view>
+
+  <view wx:if="{{canManage}}" class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">新增监测指标</text>
+        <text class="section-desc">环境、体征、生产指标统一管理</text>
+      </view>
+    </view>
+    <view class="form-grid">
+      <view class="field-card">
+        <text class="field-label">物种编码</text>
+        <input class="field-input" data-group="indicatorForm" data-field="speciesCode" value="{{indicatorForm.speciesCode}}" bindinput="handleInput" placeholder="与物种能力包保持一致" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">指标编码</text>
+        <input class="field-input" data-group="indicatorForm" data-field="indicatorCode" value="{{indicatorForm.indicatorCode}}" bindinput="handleInput" placeholder="例如：temperature" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">指标名称</text>
+        <input class="field-input" data-group="indicatorForm" data-field="indicatorName" value="{{indicatorForm.indicatorName}}" bindinput="handleInput" placeholder="例如：水温" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">单位</text>
+        <input class="field-input" data-group="indicatorForm" data-field="unit" value="{{indicatorForm.unit}}" bindinput="handleInput" placeholder="例如：℃ / mg/L" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">分组编码</text>
+        <input class="field-input" data-group="indicatorForm" data-field="groupCode" value="{{indicatorForm.groupCode}}" bindinput="handleInput" placeholder="environment / production" placeholder-class="field-placeholder" />
+      </view>
+    </view>
+    <view class="action-button action-button--light" bindtap="saveIndicator">保存指标</view>
+  </view>
+
+  <view wx:if="{{canManage}}" class="section-card">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">新增生长阶段</text>
+        <text class="section-desc">为不同阶段绑定不同阈值入口</text>
+      </view>
+    </view>
+    <view class="form-grid">
+      <view class="field-card">
+        <text class="field-label">物种编码</text>
+        <input class="field-input" data-group="stageForm" data-field="speciesCode" value="{{stageForm.speciesCode}}" bindinput="handleInput" placeholder="与主营物种保持一致" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">阶段编码</text>
+        <input class="field-input" data-group="stageForm" data-field="stageCode" value="{{stageForm.stageCode}}" bindinput="handleInput" placeholder="例如：nursery" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">阶段名称</text>
+        <input class="field-input" data-group="stageForm" data-field="stageName" value="{{stageForm.stageName}}" bindinput="handleInput" placeholder="例如：保育期" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">排序</text>
+        <input class="field-input" data-group="stageForm" data-field="sortOrder" value="{{stageForm.sortOrder}}" bindinput="handleInput" placeholder="数值越小越靠前" placeholder-class="field-placeholder" />
+      </view>
+    </view>
+    <view class="action-button action-button--light" bindtap="saveStage">保存阶段</view>
+  </view>
+
+  <view wx:if="{{canManage}}" class="section-card section-card--last">
+    <view class="section-heading">
+      <view>
+        <text class="section-title">新增阈值预警规则</text>
+        <text class="section-desc">录入监测后自动触发</text>
+      </view>
+    </view>
+    <view class="form-grid">
+      <view class="field-card">
+        <text class="field-label">物种编码</text>
+        <input class="field-input" data-group="ruleForm" data-field="speciesCode" value="{{ruleForm.speciesCode}}" bindinput="handleInput" placeholder="与规则所属物种一致" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">规则编码</text>
+        <input class="field-input" data-group="ruleForm" data-field="ruleCode" value="{{ruleForm.ruleCode}}" bindinput="handleInput" placeholder="例如：temp_high" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">规则名称</text>
+        <input class="field-input" data-group="ruleForm" data-field="ruleName" value="{{ruleForm.ruleName}}" bindinput="handleInput" placeholder="例如：高温预警" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">指标编码</text>
+        <input class="field-input" data-group="ruleForm" data-field="indicatorCode" value="{{ruleForm.indicatorCode}}" bindinput="handleInput" placeholder="例如：temperature" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">比较符</text>
+        <input class="field-input" data-group="ruleForm" data-field="operator" value="{{ruleForm.operator}}" bindinput="handleInput" placeholder="GT / LT / GTE / LTE" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">阈值</text>
+        <input class="field-input" type="digit" data-group="ruleForm" data-field="thresholdValue" value="{{ruleForm.thresholdValue}}" bindinput="handleInput" placeholder="请输入阈值" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card">
+        <text class="field-label">风险等级</text>
+        <input class="field-input" data-group="ruleForm" data-field="severity" value="{{ruleForm.severity}}" bindinput="handleInput" placeholder="LOW / MEDIUM / HIGH" placeholder-class="field-placeholder" />
+      </view>
+      <view class="field-card field-card--textarea">
+        <text class="field-label">建议动作</text>
+        <textarea class="field-textarea" data-group="ruleForm" data-field="suggestion" value="{{ruleForm.suggestion}}" bindinput="handleInput" placeholder="例如：立即开启增氧并复测" placeholder-class="field-placeholder" auto-height />
+      </view>
+    </view>
+    <view class="action-button action-button--dark" bindtap="saveRule">保存规则</view>
+  </view>
+
+
+</view>

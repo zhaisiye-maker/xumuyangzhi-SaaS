@@ -1,0 +1,87 @@
+<view class="workbench-page">
+  <view class="workbench-hero">
+    <view class="workbench-hero-top">
+      <view>
+        <text class="workbench-badge">{{roleLabel}}视角</text>
+        <text class="workbench-title">工作台总览</text>
+      </view>
+      <view class="workbench-profit-pill">
+        <text class="workbench-profit-pill-label">利润</text>
+        <text class="workbench-profit-pill-value">{{summary.profit}}</text>
+      </view>
+    </view>
+    <text class="workbench-desc">统一查看监测摘要、角色报表、AI 决策和消息提醒，按当前权限进入对应工作流。</text>
+    <view class="workbench-meta-row">
+      <text class="workbench-meta-chip">任务完成率 {{taskCompletionRateText}}</text>
+      <text class="workbench-meta-chip">未读消息 {{unreadCount}}</text>
+    </view>
+    <view class="quick-actions">
+      <view class="quick-action quick-action--primary" bindtap="goMonitor">查看监控</view>
+      <view class="quick-action" bindtap="goReporting">分级报表</view>
+      <view class="quick-action" bindtap="goAdvisor">AI 决策</view>
+      <view class="quick-action" bindtap="goMessages">消息中心</view>
+      <view class="quick-action" bindtap="goAnalysis">经营分析</view>
+      <view class="quick-action" bindtap="goConfig">进入配置</view>
+    </view>
+  </view>
+
+  <view class="workbench-summary-board">
+    <view class="workbench-summary-item">
+      <text class="workbench-summary-label">养殖场</text>
+      <text class="workbench-summary-value">{{summary.farmCount}}</text>
+    </view>
+    <view class="workbench-summary-item">
+      <text class="workbench-summary-label">养殖单元</text>
+      <text class="workbench-summary-value">{{summary.unitCount}}</text>
+    </view>
+    <view class="workbench-summary-item">
+      <text class="workbench-summary-label">开放预警</text>
+      <text class="workbench-summary-value">{{summary.openCount}}</text>
+    </view>
+  </view>
+
+  <picker mode="selector" range="{{farmLabels}}" value="{{currentFarmIndex}}" bindchange="handleFarmPickerChange" disabled="{{!farms.length}}">
+    <view class="context-card">
+      <view>
+        <text class="context-caption">当前场区</text>
+        <text class="context-value">{{currentFarmLabel}}</text>
+      </view>
+      <text class="context-meta">{{farmHintText}}</text>
+    </view>
+  </picker>
+
+  <view class="task-section">
+    <view class="task-section-header">
+      <view>
+        <text class="task-section-title">今日任务</text>
+        <text class="task-section-caption">预警触发后自动生成</text>
+      </view>
+      <text class="task-section-total">{{tasksCount}} 条</text>
+    </view>
+
+    <view wx:if="{{hasTasks}}">
+      <view wx:for="{{tasks}}" wx:key="_id" wx:for-item="task" class="task-card">
+        <view class="task-card-top">
+          <view class="task-badges">
+            <text class="task-status">{{task.statusLabel}}</text>
+            <text class="task-priority task-priority--{{task.priority}}">{{task.priorityLabel}}</text>
+          </view>
+          <text class="task-due">{{task.dueLabel}}</text>
+        </view>
+        <text class="task-title">{{task.title}}</text>
+        <text class="task-desc">{{task.description}}</text>
+        <view class="task-meta-row">
+          <text class="task-tag">{{task.sourceLabel}} · {{task.roleDisplay}}</text>
+          <text class="task-tag">{{task.actionLabel}}</text>
+        </view>
+        <view class="task-action-row">
+          <view wx:if="{{task.canClaim}}" class="task-btn task-btn--ghost" data-task-id="{{task._id}}" bindtap="handleStartTask">接单处理</view>
+          <view wx:if="{{task.canInspect}}" class="task-btn" bindtap="goAlerts">查看预警</view>
+          <view wx:if="{{task.canComplete}}" class="task-btn task-btn--dark" data-task-id="{{task._id}}" bindtap="handleCompleteTask">标记完成</view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="task-empty">当前没有待办任务，录入异常指标后会自动推送到这里。</view>
+  </view>
+</view>
+

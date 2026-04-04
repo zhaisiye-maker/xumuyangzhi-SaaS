@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "配置中心",
+  "navigationBarBackgroundColor": "#f5f5f7",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#f5f5f7",
+  "usingComponents": {
+    "farm-switcher": "/components/farm-switcher/index"
+  }
+}
+

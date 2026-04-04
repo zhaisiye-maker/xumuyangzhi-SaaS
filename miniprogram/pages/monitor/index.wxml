@@ -1,0 +1,138 @@
+<view class="monitor-page">
+  <view class="monitor-hero">
+    <view class="monitor-hero-top">
+      <view class="monitor-hero-copy">
+        <text class="monitor-badge">实时监控 / 场内脉冲</text>
+        <text class="monitor-title">把监测、单元切换和现场补录放进同一块轻量看板</text>
+      </view>
+      <view class="monitor-hero-pill">
+        <text class="monitor-hero-pill-label">开放预警</text>
+        <text class="monitor-hero-pill-value">{{summaryCards[2] ? summaryCards[2].value : 0}}</text>
+      </view>
+    </view>
+    <text class="monitor-desc">延续首页和经营分析页的苹果式极简留白，把高频监控操作压缩成更清晰的白色卡片层级。</text>
+    <view class="monitor-hero-meta">
+      <text class="monitor-hero-chip">{{farmLabels[currentFarmIndex] || '未选择场区'}}</text>
+      <text class="monitor-hero-chip">{{units.length}} 个养殖单元</text>
+      <text class="monitor-hero-chip">{{trendIndicatorLabel}}</text>
+    </view>
+  </view>
+
+  <view class="monitor-summary-board">
+    <view wx:for="{{summaryCards}}" wx:key="title" class="monitor-summary-item">
+      <text class="monitor-summary-label">{{item.title}}</text>
+      <view class="monitor-summary-main">
+        <text class="monitor-summary-value">{{item.value}}</text>
+        <text class="monitor-summary-unit">{{item.unit}}</text>
+      </view>
+      <text class="monitor-summary-trend">{{item.trend}}</text>
+    </view>
+  </view>
+
+  <picker mode="selector" range="{{farmLabels}}" value="{{currentFarmIndex}}" bindchange="handleFarmPickerChange" disabled="{{!farms.length}}">
+    <view class="context-card">
+      <view>
+        <text class="context-caption">当前场区</text>
+        <text class="context-value">{{farmLabels[currentFarmIndex] || '请选择场区'}}</text>
+      </view>
+      <text class="context-meta">{{farms.length ? '点按切换' : '请先创建场区'}}</text>
+    </view>
+  </picker>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <text class="section-index">01</text>
+      <view>
+        <text class="section-title">养殖单元</text>
+        <text class="section-desc">先锁定当前单元，再录入现场指标，避免跨棚舍混写。</text>
+      </view>
+    </view>
+    <view wx:if="{{units.length}}" class="unit-grid">
+      <view
+        wx:for="{{units}}"
+        wx:key="_id"
+        class="unit-card {{context.unitId === item._id ? 'unit-card--active' : ''}}"
+        data-id="{{item._id}}"
+        bindtap="selectUnit"
+      >
+        <text class="unit-name">{{item.unitName}}</text>
+        <text class="unit-meta">{{item.speciesCode || '通用物种'}} · {{item.quantity || 0}}</text>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">当前场区还没有养殖单元，请先去配置中心创建。</view>
+  </view>
+
+  <view class="section-card section-card--soft">
+    <view class="section-heading">
+      <text class="section-index">02</text>
+      <view>
+        <text class="section-title">最近监测脉冲</text>
+        <text class="section-desc">聚焦 {{trendIndicatorLabel}} 的近 7 条记录，快速看出波动方向。</text>
+      </view>
+    </view>
+    <view wx:if="{{pulseRows.length}}" class="pulse-list">
+      <view wx:for="{{pulseRows}}" wx:key="label" class="pulse-row">
+        <text class="pulse-label">{{item.label}}</text>
+        <view class="pulse-track">
+          <view class="pulse-bar" style="width: {{item.width}}"></view>
+        </view>
+        <text class="pulse-value">{{item.valueText}}</text>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">当前指标暂时没有趋势数据，录入一条后会显示在这里。</view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-heading">
+      <text class="section-index">03</text>
+      <view>
+        <text class="section-title">快速补录</text>
+        <text class="section-desc">保留轻量输入路径，适合技术员在巡栏时即时补一条异常或恢复记录。</text>
+      </view>
+    </view>
+    <view class="indicator-segment">
+      <view
+        wx:for="{{indicatorOptions}}"
+        wx:key="code"
+        class="indicator-pill {{quickForm.indicatorCode === item.code ? 'indicator-pill--active' : ''}}"
+        data-code="{{item.code}}"
+        bindtap="selectIndicator"
+      >
+        {{item.label}}
+      </view>
+    </view>
+    <view class="form-grid">
+      <view class="form-field form-field--half">
+        <text class="form-label">指标编码</text>
+        <input class="form-input" value="{{quickForm.indicatorCode}}" data-field="indicatorCode" bindinput="handleQuickInput" placeholder="temperature" placeholder-class="placeholder" />
+      </view>
+      <view class="form-field form-field--half">
+        <text class="form-label">指标值</text>
+        <input class="form-input" type="digit" value="{{quickForm.value}}" data-field="value" bindinput="handleQuickInput" placeholder="请输入数值" placeholder-class="placeholder" />
+      </view>
+    </view>
+    <view class="action-button action-button--dark" bindtap="submitMetric">写入监测记录</view>
+  </view>
+
+  <view class="section-card section-card--last">
+    <view class="section-heading">
+      <text class="section-index">04</text>
+      <view>
+        <text class="section-title">最新记录</text>
+        <text class="section-desc">按时间倒序保留关键字段，不再让深色大卡片抢走层级重点。</text>
+      </view>
+    </view>
+    <view wx:if="{{latestMetrics.length}}">
+      <view wx:for="{{latestMetrics}}" wx:key="_id" class="record-row">
+        <view class="record-copy">
+          <text class="record-title">{{item.indicatorLabel}} · {{item.valueText}}</text>
+          <text class="record-desc">{{item.speciesCode || '通用物种'}} / {{item.sourceLabel}} / {{item.tsText}}</text>
+        </view>
+        <view class="record-tag">{{item.indicatorCode}}</view>
+      </view>
+    </view>
+    <view wx:else class="empty-copy">当前还没有监测记录，建议先录入一条温度或采食量数据。</view>
+  </view>
+
+
+</view>
