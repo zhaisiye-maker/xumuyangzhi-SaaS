@@ -4,12 +4,21 @@ const farmService = require('../../services/farm');
 const { fetchSession } = require('../../services/session');
 const { showError } = require('../../services/cloud');
 
+const DEFAULT_SPECIES_LABEL_MAP = {
+  pig: '猪',
+  cattle: '牛',
+  sheep: '羊',
+  poultry: '鸡',
+  shrimp: '虾',
+  fish: '鱼',
+};
+
 Page({
   data: {
     loading: false,
     templates: [],
     selectedSpeciesCode: 'pig',
-    selectedSpeciesLabel: 'pig',
+    selectedSpeciesLabel: DEFAULT_SPECIES_LABEL_MAP.pig,
     form: {
       tenantName: '',
       farmName: '',
@@ -19,7 +28,7 @@ Page({
 
   resolveSpeciesLabel(speciesCode, templates = this.data.templates) {
     const target = (templates || []).find((item) => item.speciesCode === speciesCode);
-    return (target && (target.displayName || target.speciesCode)) || speciesCode || '未选择';
+    return (target && (target.displayName || target.speciesCode)) || DEFAULT_SPECIES_LABEL_MAP[speciesCode] || speciesCode || '未选择';
   },
 
   async onLoad() {
@@ -55,7 +64,7 @@ Page({
   async submit() {
     const { form, selectedSpeciesCode } = this.data;
     if (!form.tenantName || !form.farmName) {
-      showError('请先填写企业名与首个养殖场');
+      showError('请先填写企业名称和首个场区');
       return;
     }
 
@@ -82,7 +91,6 @@ Page({
       });
       await fetchSession();
       wx.switchTab({ url: '/pages/workbench/index' });
-
     } catch (error) {
       showError(error.message || '初始化失败');
     } finally {

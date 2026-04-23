@@ -1,6 +1,27 @@
+const GENERIC_ERROR_MESSAGE = '操作未完成，请稍后重试';
+
+const TECHNICAL_MESSAGE_PATTERNS = [
+  /TypeError|ReferenceError|SyntaxError|RangeError/i,
+  /Cannot\s|Unexpected\s|Failed to/i,
+  /\bcallFunction\b|\bcallBff\b|\bauthSession\b|\bcollection\b|\bdocument\b/i,
+  /\b(_id|tenantId|farmId|unitId)\b/,
+  /https?:\/\//i,
+  /[\r\n\t]/,
+  /[{}\[\]]/,
+];
+
+function normalizeToastMessage(message) {
+  const text = String(message || '').trim();
+  if (!text) {
+    return GENERIC_ERROR_MESSAGE;
+  }
+  const isTechnicalMessage = TECHNICAL_MESSAGE_PATTERNS.some((pattern) => pattern.test(text));
+  return isTechnicalMessage ? GENERIC_ERROR_MESSAGE : text;
+}
+
 function showError(message) {
   wx.showToast({
-    title: message || '操作失败',
+    title: normalizeToastMessage(message),
     icon: 'none',
     duration: 2000,
   });

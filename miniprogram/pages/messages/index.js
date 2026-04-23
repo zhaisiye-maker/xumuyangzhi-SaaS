@@ -5,7 +5,7 @@ const permission = require('../../utils/permission');
 const { showError } = require('../../services/cloud');
 
 const DEFAULT_MESSAGE_PAGE = '/pages/messages/index';
-const DEFAULT_AI_COPY = '模板 ID、落地页和启停状态确认后，即可进入真实外发链路。';
+const DEFAULT_GUIDE_COPY = '可统一管理消息接收方式、订阅授权和通知规则。';
 const DEFAULT_CHANNELS = ['INBOX'];
 const CHANNEL_OPTIONS = [
   { code: 'INBOX', label: '站内消息' },
@@ -40,6 +40,22 @@ function decorateChannelOptions(selectedChannels = []) {
   });
 }
 
+function shouldShowOfficialAccountFields(channels = [], canEditRules = false) {
+  return canEditRules && channels.includes('OFFICIAL_ACCOUNT');
+}
+
+function resolvePageLabel(path = '') {
+  const pageMap = {
+    '/pages/messages/index': '消息中心',
+    '/pages/reporting/index': '报表中心',
+    '/pages/alerts/index': '预警处置',
+    '/pages/workbench/index': '工作台',
+    '/pages/analysis/index': '经营分析',
+    '/pages/config-center/index': '配置中心',
+  };
+  return pageMap[path] || (path ? '自定义页面' : '消息中心');
+}
+
 function buildBindingForm(binding, session) {
   const channels = (binding && binding.channels) || DEFAULT_CHANNELS;
   return {
@@ -69,8 +85,8 @@ function decorateRules(items = []) {
       scheduleText: item.scheduleType === 'DAILY' ? '按日报节奏发送' : '实时触发',
       statusText: draftEnabled ? '已启用' : '未启用',
       statusClass: draftEnabled ? 'rule-status--on' : '',
-      templateDisplay: draftTemplateId || '待配置',
-      pageDisplay: draftMiniprogramPage || DEFAULT_MESSAGE_PAGE,
+      templateDisplay: draftTemplateId ? '已配置' : '未配置',
+      pageDisplay: resolvePageLabel(draftMiniprogramPage),
       isMiniProgramChannel: item.channel === 'MINIPROGRAM',
     };
   });
@@ -82,6 +98,7 @@ function decorateMessages(items = []) {
     return {
       ...item,
       isRead,
+      eventLabel: EVENT_LABEL_MAP[item.eventType] || '系统消息',
       showMarkRead: !isRead,
       cardClass: isRead ? 'message-card--read' : '',
     };
@@ -95,7 +112,7 @@ Page({
     context: {},
     channelOptions: decorateChannelOptions(DEFAULT_CHANNELS),
     channelCount: DEFAULT_CHANNELS.length,
-    channelCountText: `${DEFAULT_CHANNELS.length} 个接收通道`,
+    channelCountText: `${DEFAULT_CHANNELS.length} 种接收方式`,
     binding: null,
     rules: [],
     hasRules: false,
@@ -103,9 +120,10 @@ Page({
     hasMessages: false,
     unreadCount: 0,
     canEditRules: false,
+    showOfficialAccountFields: false,
     unionidReady: false,
-    unionidStatusText: '待确认',
-    heroDesc: `当前页面既负责绑定接收通道，也负责维护通知规则。${DEFAULT_AI_COPY}`,
+    unionidStatusText: '待授权',
+    heroDesc: DEFAULT_GUIDE_COPY,
     bindingForm: {
       channels: DEFAULT_CHANNELS,
       displayName: '',
@@ -124,11 +142,15 @@ Page({
         farmId: context.farmId || '',
         unitId: context.unitId || '',
       };
+      const canEditRules = permission.getRole(session) === 'OWNER';
       this.setData({
         session,
         context: nextContext,
         roleLabel: permission.roleLabel(permission.getRole(session)),
-        canEditRules: permission.getRole(session) === 'OWNER',
+        canEditRules,
+        heroDesc: canEditRules
+          ? '可统一维护消息接收方式和通知策略，确保预警、任务和日报及时触达。'
+          : '在这里查看系统消息，并完成小程序消息订阅授权。',
       });
       await this.loadData();
     } catch (error) {
@@ -137,7 +159,7 @@ Page({
   },
 
   async loadData() {
-    const { context, session } = this.data;
+    const { context, session, canEditRules } = this.data;
     const result = await messageService.getMessageCenter({ tenantId: context.tenantId, limit: 30 });
     const data = result.data || {};
     const binding = data.binding || null;
@@ -156,9 +178,10 @@ Page({
       bindingForm,
       channelOptions: decorateChannelOptions(bindingForm.channels),
       channelCount,
-      channelCountText: `${channelCount} 个接收通道`,
+      channelCountText: `${channelCount} 种接收方式`,
       unionidReady,
-      unionidStatusText: unionidReady ? '已就绪' : '待确认',
+      unionidStatusText: unionidReady ? '已完成' : '待授权',
+      showOfficialAccountFields: shouldShowOfficialAccountFields(bindingForm.channels, canEditRules),
     });
   },
 
@@ -190,7 +213,8 @@ Page({
       'bindingForm.channels': channels,
       channelOptions: decorateChannelOptions(channels),
       channelCount,
-      channelCountText: `${channelCount} 个接收通道`,
+      channelCountText: `${channelCount} 种接收方式`,
+      showOfficialAccountFields: shouldShowOfficialAccountFields(channels, this.data.canEditRules),
     });
   },
 
@@ -204,7 +228,7 @@ Page({
         officialAppId: this.data.bindingForm.officialAppId,
         subscribeStatusMap: this.data.bindingForm.subscribeStatusMap,
       });
-      wx.showToast({ title: '消息绑定已保存', icon: 'success' });
+      wx.showToast({ title: '接收方式已保存', icon: 'success' });
       await this.loadData();
     } catch (error) {
       showError(error.message || '保存失败');
@@ -229,7 +253,7 @@ Page({
     }
 
     if (rule.channel !== 'INBOX' && rule.draftEnabled && !rule.draftTemplateId) {
-      showError('启用外发规则前请先填写模板 ID');
+      showError('启用外发通知前请先填写模板编号');
       return;
     }
 
@@ -259,7 +283,7 @@ Page({
       .filter((item) => item.channel === 'MINIPROGRAM' && item.draftTemplateId)
       .map((item) => item.draftTemplateId)));
     if (!tmplIds.length) {
-      showError('请先为小程序通知策略配置模板 ID');
+      showError('请先为小程序通知配置模板编号');
       return;
     }
     try {
@@ -286,4 +310,3 @@ Page({
     }
   },
 });
-

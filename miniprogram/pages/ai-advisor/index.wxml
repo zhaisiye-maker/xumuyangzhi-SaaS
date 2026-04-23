@@ -3,14 +3,14 @@
     <view class="hero-top">
       <view>
         <text class="hero-badge">{{roleLabel}}研判</text>
-        <text class="hero-title">把天气、任务与预警压成一张可执行的 AI 决策卡</text>
+        <text class="hero-title">把天气、任务与预警整合成可执行的 AI 建议</text>
       </view>
       <view class="risk-pill risk-pill--{{advisor.riskLevel}}">
         <text class="risk-pill-label">风险分</text>
         <text class="risk-pill-value">{{advisor.riskScore}}</text>
       </view>
     </view>
-    <text class="hero-desc">规则引擎先给出结构化建议，确认可执行后再用大模型生成更自然的中文建议。</text>
+    <text class="hero-desc">规则引擎会先给出结构化建议，确认后再生成更易执行的文字总结。</text>
     <view class="hero-actions">
       <view class="hero-button hero-button--solid" bindtap="refreshAdvisor">刷新研判</view>
       <view class="hero-button" bindtap="generateAiText">{{aiButtonLabel}}</view>
@@ -31,7 +31,7 @@
     <view class="section-heading">
       <view>
         <text class="section-title">天气因子</text>
-        <text class="section-desc">支持真实天气快照，缺少坐标时自动降级到场区画像天气。</text>
+        <text class="section-desc">支持实时天气，缺少坐标时会自动回退到场区画像天气。</text>
       </view>
       <text class="section-chip">{{advisor.weatherSource}}</text>
     </view>
@@ -55,7 +55,7 @@
     <view class="section-heading">
       <view>
         <text class="section-title">结构化建议</text>
-        <text class="section-desc">这部分会被持久化，可直接用于消息推送和日报摘要。</text>
+        <text class="section-desc">结构化建议会保存在系统中，可直接用于消息提醒和日报摘要。</text>
       </view>
       <text class="section-chip">{{advisor.structuredAdviceCount}} 条</text>
     </view>
@@ -73,19 +73,18 @@
     <view class="section-heading">
       <view>
         <text class="section-title">AI 总结</text>
-        <text class="section-desc">使用小程序 AI 扩展生成自然语言解释。</text>
+        <text class="section-desc">结合当前风险、天气和任务情况，生成更易执行的处置建议。</text>
       </view>
       <text class="section-chip">{{aiStatusText}}</text>
     </view>
     <text class="ai-copy">{{aiDisplayText}}</text>
-
   </view>
 
   <view class="section-card section-card--last">
     <view class="section-heading">
       <view>
         <text class="section-title">最近研判记录</text>
-        <text class="section-desc">方便场长和老板回看高风险节点。</text>
+        <text class="section-desc">方便场长和老板回看关键风险节点。</text>
       </view>
     </view>
     <view wx:if="{{records.length}}">
@@ -100,4 +99,3 @@
     <view wx:else class="empty-copy">还没有历史研判记录。</view>
   </view>
 </view>
-

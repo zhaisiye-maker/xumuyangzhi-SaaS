@@ -1,6 +1,8 @@
 const { fetchSession } = require('../../services/session');
 const { showError } = require('../../services/cloud');
 
+const LANDING_ERROR_MESSAGE = '暂时无法连接系统，请稍后重试';
+
 Page({
   data: {
     loading: true,
@@ -11,10 +13,10 @@ Page({
   async onLoad() {
     try {
       const session = await fetchSession();
-      this.setData({ session, loading: false });
+      this.setData({ session, loading: false, error: '' });
     } catch (error) {
-      this.setData({ error: error.message || '初始化失败', loading: false });
-      showError(error.message || '初始化失败');
+      this.setData({ error: LANDING_ERROR_MESSAGE, loading: false });
+      showError(LANDING_ERROR_MESSAGE);
     }
   },
 

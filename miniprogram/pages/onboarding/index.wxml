@@ -2,33 +2,33 @@
   <view class="hero-panel">
     <view class="hero-top">
       <view class="hero-copy-block">
-        <text class="hero-tag">初始化向导</text>
-        <text class="hero-title">让首页后的第一步，也保持同一套苹果极简层级</text>
+        <text class="hero-tag">首次初始化</text>
+        <text class="hero-title">完成企业和场区初始化，开始日常养殖管理</text>
       </view>
       <view class="hero-pill">
         <text class="hero-pill-label">主营物种</text>
         <text class="hero-pill-value">{{selectedSpeciesLabel}}</text>
       </view>
     </view>
-    <text class="hero-desc">先确定企业、首个养殖场与主营物种，系统会自动导入默认指标、阶段和预警规则，后续监控与经营分析才会自然接上。</text>
+    <text class="hero-desc">先确定企业名称、首个场区和主营物种，系统会自动导入默认指标、阶段与预警规则，后续监控、分析和消息提醒都能直接使用。</text>
     <view class="hero-highlights">
-      <text class="hero-highlight">企业初始化</text>
+      <text class="hero-highlight">企业建档</text>
       <text class="hero-highlight">首个场区</text>
-      <text class="hero-highlight">能力包导入</text>
+      <text class="hero-highlight">默认规则导入</text>
     </view>
   </view>
 
   <view class="summary-board">
     <text class="summary-label">当前准备状态</text>
-    <text class="summary-copy">保持白底、浅灰边界和轻量表单，避免从首页进入后又退回旧版深色初始化页。</text>
+    <text class="summary-copy">系统会根据你选择的主营物种初始化基础配置，便于后续直接录入监测、预警和经营数据。</text>
     <view class="summary-split">
       <view class="summary-item">
-        <text class="summary-item-label">可用模板</text>
+        <text class="summary-item-label">可用物种模板</text>
         <text class="summary-item-value">{{templates.length}}</text>
       </view>
       <view class="summary-divider"></view>
       <view class="summary-item summary-item--right">
-        <text class="summary-item-label">已选物种</text>
+        <text class="summary-item-label">当前选择</text>
         <text class="summary-item-value">{{selectedSpeciesLabel}}</text>
       </view>
     </view>
@@ -38,9 +38,9 @@
     <view class="section-heading">
       <view>
         <text class="section-title">选择主营物种</text>
-        <text class="section-desc">支持后续扩展更多物种与阶段规则</text>
+        <text class="section-desc">后续可以在配置中心继续扩展更多物种和规则</text>
       </view>
-      <text class="section-badge">{{selectedSpeciesCode}}</text>
+      <text class="section-badge">{{selectedSpeciesLabel}}</text>
     </view>
     <view class="species-chip-row">
       <view
@@ -58,8 +58,8 @@
   <view class="section-card">
     <view class="section-heading">
       <view>
-        <text class="section-title">完成初始化</text>
-        <text class="section-desc">提交后会创建企业、首个养殖场并自动导入能力包</text>
+        <text class="section-title">填写基础信息</text>
+        <text class="section-desc">提交后会创建企业档案、首个场区并导入默认能力包</text>
       </view>
     </view>
     <view class="form-grid">
@@ -68,15 +68,15 @@
         <input class="field-input" placeholder="例如：华东生态养殖基地" placeholder-class="field-placeholder" data-field="tenantName" bindinput="handleInput" value="{{form.tenantName}}" />
       </view>
       <view class="field-card">
-        <text class="field-label">首个养殖场</text>
+        <text class="field-label">首个场区名称</text>
         <input class="field-input" placeholder="例如：一号育肥场" placeholder-class="field-placeholder" data-field="farmName" bindinput="handleInput" value="{{form.farmName}}" />
       </view>
       <view class="field-card">
-        <text class="field-label">联系人备注</text>
-        <input class="field-input" placeholder="例如：创始人 / 场长" placeholder-class="field-placeholder" data-field="displayName" bindinput="handleInput" value="{{form.displayName}}" />
+        <text class="field-label">联系人姓名</text>
+        <input class="field-input" placeholder="例如：张场长" placeholder-class="field-placeholder" data-field="displayName" bindinput="handleInput" value="{{form.displayName}}" />
       </view>
     </view>
-    <view class="helper-copy">初始化完成后会直接跳转到工作台，无需再手动切换回主导航。</view>
+    <view class="helper-copy">初始化完成后会自动进入工作台，你可以继续录入监测数据或补充配置。</view>
     <view class="action-button action-button--dark" bindtap="submit">{{loading ? '正在初始化' : '完成初始化'}}</view>
   </view>
 </view>

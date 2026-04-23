@@ -12,6 +12,15 @@ const INDICATOR_OPTIONS = [
   { code: 'water_intake', label: '饮水量' },
 ];
 
+const SPECIES_LABEL_MAP = {
+  pig: '猪',
+  cattle: '牛',
+  sheep: '羊',
+  poultry: '鸡',
+  shrimp: '虾',
+  fish: '鱼',
+};
+
 function getFarmPickerState(farms = [], farmId = '') {
   const labels = farms.map((item) => item.farmName || item.unitName || '未命名场区');
   const matchedIndex = farms.findIndex((item) => item._id === farmId);
@@ -24,6 +33,21 @@ function getFarmPickerState(farms = [], farmId = '') {
 function getIndicatorLabel(indicatorCode = '') {
   const matched = INDICATOR_OPTIONS.find((item) => item.code === indicatorCode);
   return matched ? matched.label : indicatorCode || '现场指标';
+}
+
+function getSpeciesLabel(speciesCode = '') {
+  return SPECIES_LABEL_MAP[speciesCode] || speciesCode || '通用物种';
+}
+
+function getUnitLabel(unitId = '', units = []) {
+  const matched = (units || []).find((item) => item._id === unitId);
+  return matched ? matched.unitName || '当前单元' : '当前单元';
+}
+
+function getSourceLabel(source = '') {
+  if (source === 'manual') return '人工录入';
+  if (source === 'device') return '设备采集';
+  return '自动采集';
 }
 
 function formatShortDate(value) {
@@ -113,7 +137,9 @@ Page({
       ...item,
       indicatorLabel: getIndicatorLabel(item.indicatorCode),
       valueText: `${item.value}`,
-      sourceLabel: item.source === 'manual' ? '人工补录' : item.source || '自动采集',
+      sourceLabel: getSourceLabel(item.source),
+      speciesLabel: getSpeciesLabel(item.speciesCode),
+      unitLabel: item.unitName || getUnitLabel(item.unitId, units),
       tsText: format.formatDate(item.ts),
     }));
     const pickerState = getFarmPickerState(farms, nextContext.farmId);
@@ -180,7 +206,7 @@ Page({
     }
 
     if (!quickForm.value) {
-      showError('请先填写指标值');
+      showError('请先填写监测值');
       return;
     }
 

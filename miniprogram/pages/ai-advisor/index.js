@@ -15,6 +15,13 @@ function getFarmPickerState(farms = [], farmId = '') {
   };
 }
 
+function normalizeWeatherSourceLabel(source = '') {
+  if (source === 'weather') return '实时天气';
+  if (source === 'profile') return '场区画像';
+  if (source === 'manual') return '手工录入';
+  return source || '系统评估';
+}
+
 function normalizeAdvisor(advisor = {}) {
   const weather = advisor.weather || {};
   const current = weather.current || {};
@@ -24,7 +31,7 @@ function normalizeAdvisor(advisor = {}) {
     riskLevel: advisor.riskLevel || 'LOW',
     riskScore: advisor.riskScore == null ? 0 : advisor.riskScore,
     generatedAt: advisor.generatedAt || '等待生成',
-    weatherSource: weather.source || 'weather',
+    weatherSource: normalizeWeatherSourceLabel(weather.source),
     weatherTemperature: current.temperature == null ? '--' : current.temperature,
     weatherHumidity: current.humidity == null ? '--' : current.humidity,
     weatherText: current.weatherText || '--',
@@ -58,12 +65,11 @@ Page({
     advisor: normalizeAdvisor(),
     records: [],
     aiText: '',
-    aiDisplayText: '点击“生成AI总结”后，这里会输出更自然的中文建议。',
+    aiDisplayText: '系统会根据当前风险和任务情况生成处置建议。',
     aiLoading: false,
-    aiButtonLabel: '生成AI总结',
+    aiButtonLabel: '生成处置建议',
     aiSupported: false,
-    aiStatusText: '不可用',
-
+    aiStatusText: '未启用',
   },
 
   async onShow() {
@@ -86,7 +92,7 @@ Page({
         farms,
         context: nextContext,
         aiSupported,
-        aiStatusText: aiSupported ? '已就绪' : '不可用',
+        aiStatusText: aiSupported ? '已就绪' : '未启用',
         ...getFarmPickerState(farms, nextContext.farmId),
       });
       await this.loadAdvisor();
@@ -105,9 +111,8 @@ Page({
       advisor: normalizeAdvisor(advisorResult.data || {}),
       records: normalizeRecords((recordResult.data || {}).items || []),
       aiText: '',
-      aiDisplayText: '点击“生成AI总结”后，这里会输出更自然的中文建议。',
+      aiDisplayText: '系统会根据当前风险和任务情况生成处置建议。',
     });
-
   },
 
   async handleFarmPickerChange(event) {
@@ -137,12 +142,12 @@ Page({
 
   async generateAiText() {
     if (!this.data.aiSupported) {
-      showError('当前基础库暂不支持 AI 扩展');
+      showError('当前微信环境未启用 AI 能力');
       return;
     }
     const advisor = this.data.advisor || {};
     if (!advisor.aiPrompt) {
-      showError('当前没有可用的 AI 研判上下文');
+      showError('当前没有可用的研判上下文');
       return;
     }
     this.setData({ aiLoading: true, aiButtonLabel: '生成中' });
@@ -158,14 +163,12 @@ Page({
       const aiText = message.content || '';
       this.setData({
         aiText,
-        aiDisplayText: aiText || '点击“生成AI总结”后，这里会输出更自然的中文建议。',
+        aiDisplayText: aiText || '系统会根据当前风险和任务情况生成处置建议。',
       });
-
     } catch (error) {
       showError(error.message || 'AI 生成失败');
     } finally {
-      this.setData({ aiLoading: false, aiButtonLabel: '生成AI总结' });
+      this.setData({ aiLoading: false, aiButtonLabel: '生成处置建议' });
     }
   },
 });
-

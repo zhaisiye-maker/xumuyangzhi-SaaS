@@ -5,6 +5,15 @@ const tenantContext = require('../../utils/tenant-context');
 const permission = require('../../utils/permission');
 const { showError } = require('../../services/cloud');
 
+const SPECIES_LABEL_MAP = {
+  pig: '猪',
+  cattle: '牛',
+  sheep: '羊',
+  poultry: '鸡',
+  shrimp: '虾',
+  fish: '鱼',
+};
+
 function resolveCurrentFarm(farms = [], farmId = '') {
   return (farms || []).find((item) => item._id === farmId) || null;
 }
@@ -39,7 +48,7 @@ Page({
     stages: [],
     rules: [],
     bootstrapSpeciesCode: 'pig',
-    selectedSpeciesLabel: 'pig',
+    selectedSpeciesLabel: SPECIES_LABEL_MAP.pig,
     enabledSpeciesLabel: '未导入',
     currentFarm: null,
     currentFarmName: '',
@@ -88,7 +97,7 @@ Page({
 
   resolveSpeciesLabel(speciesCode, templates = this.data.templates) {
     const target = (templates || []).find((item) => item.speciesCode === speciesCode);
-    return (target && (target.displayName || target.speciesCode)) || speciesCode || '未选择';
+    return (target && (target.displayName || target.speciesCode)) || SPECIES_LABEL_MAP[speciesCode] || speciesCode || '未选择';
   },
 
   resolveEnabledSpeciesLabel(configs, templates) {
@@ -229,7 +238,7 @@ Page({
   async saveFarm() {
     const { context, bootstrapSpeciesCode, farmForm } = this.data;
     if (!farmForm.farmName) {
-      showError('请填写养殖场名称');
+      showError('请填写场区名称');
       return;
     }
     try {
@@ -268,7 +277,7 @@ Page({
       return;
     }
     if (!farmForm.farmName) {
-      showError('请填写养殖场名称');
+      showError('请填写场区名称');
       return;
     }
     try {
@@ -296,7 +305,7 @@ Page({
   async saveUnit() {
     const { context, unitForm } = this.data;
     if (!context.farmId) {
-      showError('请先创建或选择养殖场');
+      showError('请先创建或选择场区');
       return;
     }
     if (!unitForm.unitName) {
@@ -330,7 +339,7 @@ Page({
   async saveIndicator() {
     const { context, indicatorForm } = this.data;
     if (!indicatorForm.indicatorCode || !indicatorForm.indicatorName) {
-      showError('请填写指标编码与名称');
+      showError('请填写指标代号和名称');
       return;
     }
     try {
@@ -357,7 +366,7 @@ Page({
   async saveStage() {
     const { context, stageForm } = this.data;
     if (!stageForm.stageCode || !stageForm.stageName) {
-      showError('请填写阶段编码与名称');
+      showError('请填写阶段代号和名称');
       return;
     }
     try {

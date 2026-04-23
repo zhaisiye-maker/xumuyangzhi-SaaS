@@ -2,12 +2,12 @@
   <view class="hero-panel">
     <view class="hero-top">
       <view class="hero-copy-block">
-        <text class="hero-tag">经营分析 / 利润快照</text>
-        <text class="hero-title">更像苹果硬件设置页的轻量经营面板</text>
+        <text class="hero-tag">经营分析</text>
+        <text class="hero-title">按场区查看成本、售价与利润变化</text>
       </view>
       <view class="hero-species">{{currentSpeciesLabel}}</view>
     </view>
-    <text class="hero-desc">用更克制的层级、黑白主色与柔和留白，把成本录入、行情登记和利润生成放进同一条操作链。</text>
+    <text class="hero-desc">录入成本和售价后，系统会生成利润快照，方便场区经营复盘和日报汇总。</text>
   </view>
 
   <view class="summary-board">
@@ -44,7 +44,7 @@
       <text class="section-index">01</text>
       <view>
         <text class="section-title">物种视角</text>
-        <text class="section-desc">参照参考图的分段按钮风格，快速切换当前分析对象。</text>
+        <text class="section-desc">切换当前要分析的主营物种。</text>
       </view>
     </view>
     <view class="segmented-grid">
@@ -66,7 +66,7 @@
         <text class="section-index">02</text>
         <view>
           <text class="section-title">录入成本</text>
-          <text class="section-desc">先记录饲料、药品或人工，后续利润快照会直接引用。</text>
+          <text class="section-desc">先记录饲料、药品或人工，后续利润快照会自动引用。</text>
         </view>
       </view>
       <view class="mini-segment">
@@ -102,7 +102,7 @@
         <text class="section-index">03</text>
         <view>
           <text class="section-title">录入销售单价</text>
-          <text class="section-desc">保持轻输入，优先填日期、单价和产品名称。</text>
+          <text class="section-desc">记录最近售价，为利润测算提供参考。</text>
         </view>
       </view>
       <view class="form-grid">
@@ -128,7 +128,7 @@
       <text class="section-index">04</text>
       <view>
         <text class="section-title">生成利润快照</text>
-        <text class="section-desc">把当日成本与最新价格压缩成一张清晰的结果面板。</text>
+        <text class="section-desc">将当日成本与最新售价汇总成一张利润结果卡。</text>
       </view>
     </view>
     <view class="result-ribbon">
@@ -153,13 +153,13 @@
       <text class="section-index">05</text>
       <view>
         <text class="section-title">利润快照记录</text>
-        <text class="section-desc">最新 20 条，优先突出利润结果。</text>
+        <text class="section-desc">最近 20 条利润结果，便于经营复盘。</text>
       </view>
     </view>
     <view wx:if="{{snapshots.length}}">
       <view wx:for="{{snapshots}}" wx:key="_id" class="record-row">
         <view class="record-copy">
-          <text class="record-title">{{item.snapshotDate}} · {{item.speciesCode}}</text>
+          <text class="record-title">{{item.snapshotDate}} · {{item.speciesLabel}}</text>
           <text class="record-desc">收入 {{item.estimatedRevenue}} / 成本 {{item.totalCost}}</text>
         </view>
         <view class="record-metric">
@@ -176,14 +176,14 @@
       <text class="section-index">06</text>
       <view>
         <text class="section-title">最近成本记录</text>
-        <text class="section-desc">保留更轻的列表层级，只展示关键字段。</text>
+        <text class="section-desc">展示最近录入的成本条目，方便核对。</text>
       </view>
     </view>
     <view wx:if="{{costs.length}}">
       <view wx:for="{{costs}}" wx:key="_id" class="record-row record-row--soft">
         <view class="record-copy">
-          <text class="record-title">{{item.bizDate}} · {{item.costType}}</text>
-          <text class="record-desc">{{item.speciesCode}} / {{item.note || '常规记录'}}</text>
+          <text class="record-title">{{item.bizDate}} · {{item.costTypeLabel}}</text>
+          <text class="record-desc">{{item.speciesLabel}} / {{item.noteText}}</text>
         </view>
         <view class="record-metric">
           <text class="record-value">{{item.amount}}</text>
@@ -199,14 +199,14 @@
       <text class="section-index">07</text>
       <view>
         <text class="section-title">最近价格记录</text>
-        <text class="section-desc">延续参考图里偏克制的留白和细边界风格。</text>
+        <text class="section-desc">展示最近的售价录入，便于后续利润测算。</text>
       </view>
     </view>
     <view wx:if="{{prices.length}}">
       <view wx:for="{{prices}}" wx:key="_id" class="record-row record-row--soft">
         <view class="record-copy">
-          <text class="record-title">{{item.priceDate}} · {{item.productName || item.speciesCode}}</text>
-          <text class="record-desc">来源 {{item.source || 'manual'}}</text>
+          <text class="record-title">{{item.priceDate}} · {{item.productDisplay}}</text>
+          <text class="record-desc">来源 {{item.sourceLabel}}</text>
         </view>
         <view class="record-metric">
           <text class="record-value">{{item.price}}</text>
@@ -216,6 +216,4 @@
     </view>
     <view wx:else class="empty-copy">还没有销售单价，建议先录入一个参考价格。</view>
   </view>
-
-
 </view>

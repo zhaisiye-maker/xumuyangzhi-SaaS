@@ -2,19 +2,19 @@
   <view class="alerts-hero">
     <view class="alerts-hero-top">
       <view class="alerts-hero-copy">
-        <text class="alerts-badge">预警任务 / 闭环流</text>
-        <text class="alerts-title">把风险等级、最新指标和处理动作收拢到同一条白色流程线</text>
+        <text class="alerts-badge">预警处置</text>
+        <text class="alerts-title">按风险优先处理待办预警</text>
       </view>
       <view class="alerts-hero-pill">
         <text class="alerts-hero-pill-label">待响应</text>
         <text class="alerts-hero-pill-value">{{summary.openCount || 0}}</text>
       </view>
     </view>
-    <text class="alerts-desc">继续沿用苹果式极简语言，把原先厚重的深色预警流换成更轻的卡片、分层标签和闭环按钮。</text>
+    <text class="alerts-desc">查看最新预警、来源指标和处置建议，处理后可直接完成闭环。</text>
     <view class="alerts-hero-meta">
       <text class="alerts-hero-chip">{{farmLabels[currentFarmIndex] || '未选择场区'}}</text>
-      <text class="alerts-hero-chip">{{filteredAlerts.length}} 条在列</text>
-      <text class="alerts-hero-chip">按风险优先处理</text>
+      <text class="alerts-hero-chip">{{filteredAlerts.length}} 条待跟进</text>
+      <text class="alerts-hero-chip">支持现场闭环</text>
     </view>
   </view>
 
@@ -48,7 +48,7 @@
       <text class="section-index">01</text>
       <view>
         <text class="section-title">风险分层</text>
-        <text class="section-desc">先筛出需要优先跟进的风险，再进入逐条闭环处理。</text>
+        <text class="section-desc">先筛出需要优先处理的事件，再逐条完成处置。</text>
       </view>
     </view>
     <view class="severity-segment">
@@ -68,8 +68,8 @@
     <view class="section-heading">
       <text class="section-index">02</text>
       <view>
-        <text class="section-title">预警流</text>
-        <text class="section-desc">默认展示开放预警，并保留最新指标、物种和单元上下文。</text>
+        <text class="section-title">预警列表</text>
+        <text class="section-desc">默认展示待处理预警，并保留最新指标、物种和单元信息。</text>
       </view>
     </view>
     <view wx:if="{{filteredAlerts.length}}">
@@ -82,9 +82,9 @@
           <text class="alert-time">{{item.timeText}}</text>
         </view>
         <text class="alert-title">{{item.title}}</text>
-        <text class="alert-message">{{item.message || item.suggestion || '等待补充说明'}}</text>
+        <text class="alert-message">{{item.message || item.suggestion || '系统已识别异常，建议尽快核查现场。'}}</text>
         <view wx:if="{{item.latestMetricText}}" class="alert-snapshot">
-          <text class="alert-snapshot-label">最新指标</text>
+          <text class="alert-snapshot-label">最新监测值</text>
           <text class="alert-snapshot-value">{{item.latestMetricText}}</text>
         </view>
         <view class="alert-meta-row">
@@ -93,13 +93,11 @@
           <text class="alert-chip">{{item.unitText}}</text>
         </view>
         <view class="alert-action-row">
-          <view class="alert-action alert-action--ghost">{{item.suggestion || '建议尽快核查现场'}}</view>
+          <view class="alert-action alert-action--ghost">{{item.suggestion || '建议先到现场复核，再记录处理结果'}}</view>
           <view class="alert-action alert-action--dark" data-id="{{item._id}}" bindtap="handleCloseTap">处理闭环</view>
         </view>
       </view>
     </view>
-    <view wx:else class="empty-copy">当前场区暂无待处理预警，可在配置中心新增规则后再观察。</view>
+    <view wx:else class="empty-copy">当前场区暂无待处理预警，后续出现异常时会自动显示在这里。</view>
   </view>
-
-
 </view>

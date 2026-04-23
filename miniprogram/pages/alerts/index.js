@@ -12,6 +12,15 @@ const SEVERITY_OPTIONS = [
   { code: 'LOW', label: '低风险' },
 ];
 
+const SPECIES_LABEL_MAP = {
+  pig: '猪',
+  cattle: '牛',
+  sheep: '羊',
+  poultry: '鸡',
+  shrimp: '虾',
+  fish: '鱼',
+};
+
 function getFarmPickerState(farms = [], farmId = '') {
   const labels = farms.map((item) => item.farmName || item.unitName || '未命名场区');
   const matchedIndex = farms.findIndex((item) => item._id === farmId);
@@ -27,17 +36,21 @@ function normalizeSourceLabel(source) {
   return source;
 }
 
+function getSpeciesLabel(speciesCode = '') {
+  return SPECIES_LABEL_MAP[speciesCode] || speciesCode || '通用物种';
+}
+
 function normalizeAlertItem(item = {}) {
   const latestMetricValue = item.latestMetricValue;
   return {
     ...item,
     severityLabel: format.severityLabel(item.severity),
-    statusLabel: item.status === 'CLOSED' ? '已闭环' : '待处理',
+    statusLabel: item.status === 'CLOSED' ? '已处理' : '待处理',
     timeText: format.formatDate(item.latestMetricAt || item.updatedAt || item.createdAt),
     sourceLabel: normalizeSourceLabel(item.source),
     latestMetricText: latestMetricValue === 0 || latestMetricValue ? `${latestMetricValue}` : '',
-    speciesText: item.speciesCode || '通用物种',
-    unitText: item.unitId || '未指定单元',
+    speciesText: getSpeciesLabel(item.speciesCode),
+    unitText: item.unitName || '未绑定单元',
   };
 }
 
@@ -139,7 +152,7 @@ Page({
         status: 'CLOSED',
         note: '已在移动端完成闭环',
       });
-      wx.showToast({ title: '已闭环', icon: 'success' });
+      wx.showToast({ title: '已完成处理', icon: 'success' });
       await this.loadAlerts();
     } catch (error) {
       showError(error.message || '闭环失败');

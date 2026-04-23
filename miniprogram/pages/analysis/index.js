@@ -22,6 +22,17 @@ const SPECIES_LABEL_MAP = SPECIES_OPTIONS.reduce((result, item) => {
   return result;
 }, {});
 
+const COST_TYPE_LABEL_MAP = COST_TYPE_OPTIONS.reduce((result, item) => {
+  result[item.code] = item.label;
+  return result;
+}, {});
+
+const SOURCE_LABEL_MAP = {
+  manual: '人工录入',
+  market: '市场同步',
+  import: '批量导入',
+};
+
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -33,6 +44,18 @@ function getFarmPickerState(farms = [], farmId = '') {
     farmLabels,
     currentFarmIndex: currentIndex,
   };
+}
+
+function getSpeciesLabel(speciesCode = '') {
+  return SPECIES_LABEL_MAP[speciesCode] || speciesCode || '全部物种';
+}
+
+function getCostTypeLabel(costType = '') {
+  return COST_TYPE_LABEL_MAP[costType] || costType || '其他成本';
+}
+
+function getSourceLabel(source = '') {
+  return SOURCE_LABEL_MAP[source] || (source ? '系统同步' : '人工录入');
 }
 
 Page({
@@ -89,7 +112,7 @@ Page({
         farms,
         context: nextContext,
         activeSpeciesCode,
-        currentSpeciesLabel: SPECIES_LABEL_MAP[activeSpeciesCode] || activeSpeciesCode,
+        currentSpeciesLabel: getSpeciesLabel(activeSpeciesCode),
         ...getFarmPickerState(farms, nextContext.farmId),
       });
       await this.loadAnalysis();
@@ -120,13 +143,32 @@ Page({
       }),
     ]);
 
+    const latestRaw = profitResult.data.latest || null;
+    const snapshots = (profitResult.data.items || []).map((item) => ({
+      ...item,
+      speciesLabel: getSpeciesLabel(item.speciesCode),
+    }));
+    const latest = latestRaw ? { ...latestRaw, speciesLabel: getSpeciesLabel(latestRaw.speciesCode) } : null;
+    const costs = (costsResult.data.items || []).map((item) => ({
+      ...item,
+      speciesLabel: getSpeciesLabel(item.speciesCode),
+      costTypeLabel: getCostTypeLabel(item.costType),
+      noteText: item.note || '常规记录',
+    }));
+    const prices = (pricesResult.data.items || []).map((item) => ({
+      ...item,
+      speciesLabel: getSpeciesLabel(item.speciesCode),
+      productDisplay: item.productName || getSpeciesLabel(item.speciesCode),
+      sourceLabel: getSourceLabel(item.source),
+    }));
+
     this.setData({
-      snapshots: profitResult.data.items || [],
-      latest: profitResult.data.latest || null,
-      costs: costsResult.data.items || [],
-      prices: pricesResult.data.items || [],
+      snapshots,
+      latest,
+      costs,
+      prices,
       activeSpeciesCode: speciesCode,
-      currentSpeciesLabel: SPECIES_LABEL_MAP[speciesCode] || speciesCode,
+      currentSpeciesLabel: getSpeciesLabel(speciesCode),
     });
   },
 
@@ -163,7 +205,7 @@ Page({
 
     this.setData({
       activeSpeciesCode: speciesCode,
-      currentSpeciesLabel: SPECIES_LABEL_MAP[speciesCode] || speciesCode,
+      currentSpeciesLabel: getSpeciesLabel(speciesCode),
       'snapshotForm.speciesCode': speciesCode,
       'costForm.speciesCode': speciesCode,
       'priceForm.speciesCode': speciesCode,
