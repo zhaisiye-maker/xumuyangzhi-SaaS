@@ -1,6 +1,16 @@
 const { COLLECTIONS, addDoc, listDocs, safeGet } = require('../lib/db');
-const { ensureFarmScope, ensureTenantReadAccess } = require('../lib/tenant-guard');
-const { pickPagination, requireFields, sanitizeText } = require('../lib/validator');
+
+const { ensureFarmScope, ensureTenantReadAccess, ensureUnitScope } = require('../lib/tenant-guard');
+const { assert, pickPagination, requireFields, sanitizeText } = require('../lib/validator');
+
+function filterByUnitScope(items = [], membership = {}) {
+  const scopedUnitIds = Array.isArray(membership.unitIds) ? membership.unitIds.filter(Boolean) : [];
+  if (membership.role === 'OWNER' || !scopedUnitIds.length) {
+    return items;
+  }
+  return items.filter((item) => scopedUnitIds.includes(item.unitId));
+}
+
 
 function normalizeNumber(value) {
   return Number(value) || 0;
@@ -148,41 +158,80 @@ async function loadDecisionContext(payload, membership) {
     listDocs(COLLECTIONS.tasks, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'dueAt', orderByDirection: 'asc', limit: 20 }),
     listDocs(COLLECTIONS.profitSnapshots, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'snapshotDate', orderByDirection: 'desc', limit: 1 }),
   ]);
-  const metrics = buildMetricMap(payload.unitId ? metricRecords.filter((item) => item.unitId === payload.unitId) : metricRecords);
+  const scopedMetricRecords = filterByUnitScope(metricRecords, membership);
+  const scopedAlerts = filterByUnitScope(alerts, membership);
+  const scopedTasks = filterByUnitScope(tasks, membership);
+  const metrics = buildMetricMap(payload.unitId ? scopedMetricRecords.filter((item) => item.unitId === payload.unitId) : scopedMetricRecords);
   return {
     membership,
     weather: weatherSnapshots[0] || null,
     metrics,
-    alerts: payload.unitId ? alerts.filter((item) => item.unitId === payload.unitId) : alerts,
-    tasks: payload.unitId ? tasks.filter((item) => item.unitId === payload.unitId) : tasks,
+    alerts: payload.unitId ? scopedAlerts.filter((item) => item.unitId === payload.unitId) : scopedAlerts,
+    tasks: payload.unitId ? scopedTasks.filter((item) => item.unitId === payload.unitId) : scopedTasks,
     profit: profits[0] || null,
     generatedAt: new Date().toISOString(),
   };
 }
 
+
+function buildDecisionResult(context) {
+  const profile = buildRiskProfile(context);
+  return {
+    ...context,
+    ...profile,
+    aiPrompt: buildAiPrompt(context, profile),
+  };
+}
+
+async function assertUnitScopeConsistency(payload = {}) {
+  if (!payload.unitId) {
+    return null;
+  }
+  const unit = await safeGet(COLLECTIONS.breedingUnits, payload.unitId);
+  assert(unit, 'NOT_FOUND', '养殖单元不存在');
+  assert(unit.tenantId === payload.tenantId, 'BAD_REQUEST', '养殖单元与当前租户不匹配');
+  if (payload.farmId) {
+    assert(unit.farmId === payload.farmId, 'BAD_REQUEST', '养殖单元与当前场区不匹配');
+  }
+  return unit;
+}
+
 async function getDecisionContext({ session, payload }) {
+
   requireFields(payload, ['tenantId', 'farmId']);
   const membership = ensureTenantReadAccess(session, 'TECHNICIAN', payload.tenantId);
   ensureFarmScope(membership, payload.farmId);
+  if (payload.unitId) {
+    ensureUnitScope(membership, payload.unitId);
+    await assertUnitScopeConsistency(payload);
+  }
   const context = await loadDecisionContext(payload, membership);
-  return context;
+  return buildDecisionResult(context);
 }
+
+
 
 async function generateDecisionAdvice({ session, payload }) {
   requireFields(payload, ['tenantId', 'farmId']);
   const membership = ensureTenantReadAccess(session, 'TECHNICIAN', payload.tenantId);
   ensureFarmScope(membership, payload.farmId);
+  if (payload.unitId) {
+    ensureUnitScope(membership, payload.unitId);
+    await assertUnitScopeConsistency(payload);
+  }
   const context = await loadDecisionContext(payload, membership);
-  const profile = buildRiskProfile(context);
+
+  const result = buildDecisionResult(context);
+
   const record = await addDoc(COLLECTIONS.aiAdviceRecords, {
     tenantId: payload.tenantId,
     farmId: payload.farmId,
     unitId: payload.unitId || '',
     speciesCode: sanitizeText(payload.speciesCode),
     scene: sanitizeText(payload.scene, 'MONITOR'),
-    riskScore: profile.riskScore,
-    riskLevel: profile.riskLevel,
-    structuredAdvice: profile.structuredAdvice,
+    riskScore: result.riskScore,
+    riskLevel: result.riskLevel,
+    structuredAdvice: result.structuredAdvice,
     weatherSnapshotId: context.weather ? context.weather._id : '',
     latestProfitId: context.profit ? context.profit._id : '',
     generatedBy: session.openid,
@@ -190,12 +239,11 @@ async function generateDecisionAdvice({ session, payload }) {
   });
 
   return {
-    ...context,
-    ...profile,
+    ...result,
     record,
-    aiPrompt: buildAiPrompt(context, profile),
   };
 }
+
 
 async function listAiAdviceRecords({ session, payload }) {
   requireFields(payload, ['tenantId']);
@@ -203,7 +251,12 @@ async function listAiAdviceRecords({ session, payload }) {
   if (payload.farmId) {
     ensureFarmScope(membership, payload.farmId);
   }
+  if (payload.unitId) {
+    ensureUnitScope(membership, payload.unitId);
+    await assertUnitScopeConsistency(payload);
+  }
   const where = { tenantId: payload.tenantId };
+
   if (payload.farmId) {
     where.farmId = payload.farmId;
   }
@@ -215,8 +268,9 @@ async function listAiAdviceRecords({ session, payload }) {
     orderByField: 'generatedAt',
     orderByDirection: 'desc',
   });
-  return { items };
+  return { items: filterByUnitScope(items, membership) };
 }
+
 
 module.exports = {
   getDecisionContext,

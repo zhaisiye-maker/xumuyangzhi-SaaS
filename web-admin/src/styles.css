@@ -875,6 +875,245 @@ th {
   color: var(--accent-deep);
 }
 
+.toast-success {
+  margin-bottom: 18px;
+  background: rgba(108, 122, 67, 0.1);
+  border-color: rgba(108, 122, 67, 0.18);
+}
+
+.toast-success p {
+  margin: 8px 0 0;
+  color: var(--moss);
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  cursor: not-allowed;
+  opacity: 0.64;
+}
+
+.org-overview-grid,
+.org-content-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.org-overview-grid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+}
+
+.org-content-grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.95fr);
+  align-items: start;
+}
+
+.org-summary-card,
+.org-summary-copy,
+.org-summary-meta,
+.org-editor-card,
+.org-editor-form,
+.org-scope-block,
+.org-readonly-panel,
+.org-readonly-list,
+.org-readonly-grid,
+.org-self-card,
+.org-profile-grid,
+.org-search-toolbar {
+  display: grid;
+  gap: 16px;
+}
+
+.org-summary-meta,
+.org-readonly-grid,
+.org-profile-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.org-table-card {
+  align-self: start;
+}
+
+.org-table-empty,
+.org-inline-empty {
+  padding: 18px 0;
+  color: rgba(23, 23, 23, 0.58);
+}
+
+.org-member-link {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+}
+
+.org-member-link strong {
+  font-size: 14px;
+}
+
+.org-member-link small,
+.org-readonly-list span {
+  color: rgba(23, 23, 23, 0.56);
+  font-size: 12px;
+}
+
+.org-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.org-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(23, 23, 23, 0.08);
+  color: rgba(23, 23, 23, 0.72);
+  font-size: 12px;
+}
+
+.org-chip--owner {
+  background: rgba(197, 137, 64, 0.18);
+  color: #8c5411;
+}
+
+.org-chip--manager {
+  background: rgba(56, 66, 81, 0.12);
+  color: var(--slate);
+}
+
+.org-chip--technician,
+.org-chip--muted {
+  background: rgba(23, 23, 23, 0.08);
+  color: rgba(23, 23, 23, 0.68);
+}
+
+.org-form-grid,
+.org-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.org-search-toolbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.org-search-empty {
+  padding: 12px 0 4px;
+  color: rgba(23, 23, 23, 0.58);
+}
+
+.org-scope-block {
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(23, 23, 23, 0.08);
+}
+
+.org-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.org-option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.org-option-grid.compact {
+  max-height: 240px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.org-option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(23, 23, 23, 0.08);
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.org-option-card.is-active {
+  border-color: rgba(197, 137, 64, 0.34);
+  background: rgba(197, 137, 64, 0.12);
+}
+
+.org-option-card input {
+  margin-top: 4px;
+}
+
+.org-option-card span {
+  display: grid;
+  gap: 4px;
+}
+
+.org-option-card small,
+.org-callout p,
+.org-empty-state p {
+  color: rgba(23, 23, 23, 0.66);
+}
+
+.org-callout,
+.org-empty-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(23, 23, 23, 0.08);
+}
+
+.org-callout.muted {
+  background: rgba(23, 23, 23, 0.04);
+}
+
+.org-callout p,
+.org-empty-state h4,
+.org-empty-state p {
+  margin: 0;
+}
+
+.org-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.org-readonly-list > div,
+.org-audit-list > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(23, 23, 23, 0.08);
+}
+
+.org-audit-list {
+  display: grid;
+  gap: 12px;
+}
+
+.org-audit-list span {
+  color: rgba(23, 23, 23, 0.56);
+  font-size: 12px;
+}
+
 .auth-screen {
   min-height: 100vh;
   display: grid;
@@ -959,6 +1198,166 @@ th {
   }
 }
 
+.ops-content-grid,
+.ops-filter-row,
+.ops-mini-grid,
+.ops-two-column,
+.ops-card-list,
+.ops-panel-stack,
+.ops-form-card,
+.ops-table-copy {
+  display: grid;
+  gap: 16px;
+}
+
+.ops-content-grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.92fr);
+  align-items: start;
+}
+
+.ops-filter-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+}
+
+.ops-filter-row--triple {
+  grid-template-columns: 220px minmax(0, 1fr) minmax(260px, 0.9fr);
+}
+
+.ops-filter-row--double {
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.ops-filter-row--alerts {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+
+.ops-mini-grid,
+.ops-two-column,
+.ops-card-list--triple {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ops-select {
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(23, 23, 23, 0.12);
+  background: rgba(255, 255, 255, 0.66);
+  color: var(--ink);
+}
+
+.ops-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ops-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(23, 23, 23, 0.1);
+  background: rgba(255, 255, 255, 0.72);
+  color: rgba(23, 23, 23, 0.7);
+}
+
+.ops-chip.is-active {
+  border-color: rgba(197, 137, 64, 0.38);
+  background: rgba(197, 137, 64, 0.16);
+  color: #8c5411;
+}
+
+.ops-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(23, 23, 23, 0.08);
+}
+
+.ops-callout.muted {
+  background: rgba(23, 23, 23, 0.04);
+}
+
+.ops-callout p,
+.ops-list-card span,
+.ops-table-copy small,
+.ops-inline-meta,
+.ops-muted {
+  color: rgba(23, 23, 23, 0.62);
+}
+
+.ops-callout p,
+.ops-list-card strong,
+.ops-list-card span,
+.ops-table-copy strong,
+.ops-table-copy small {
+  margin: 0;
+}
+
+.ops-inline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.ops-list-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(23, 23, 23, 0.08);
+}
+
+.ops-list-card--row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.ops-list-card--clickable {
+  width: 100%;
+  border: 1px solid rgba(23, 23, 23, 0.08);
+  background: rgba(255, 255, 255, 0.6);
+  color: inherit;
+  text-align: left;
+}
+
+.ops-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(23, 23, 23, 0.08);
+  color: rgba(23, 23, 23, 0.68);
+}
+
+.ops-badge--danger {
+  background: rgba(181, 45, 45, 0.12);
+  color: #8f2222;
+}
+
+.ops-badge--warn {
+  background: rgba(197, 137, 64, 0.16);
+  color: #8c5411;
+}
+
+.ops-badge--muted {
+  background: rgba(56, 66, 81, 0.12);
+  color: var(--slate);
+}
+
 @media (max-width: 1280px) {
   .app-shell {
     grid-template-columns: 240px minmax(0, 1fr);
@@ -968,7 +1367,15 @@ th {
   .feature-grid,
   .content-grid,
   .footer-strip,
-  .identity-strip {
+  .identity-strip,
+  .platform-metric-grid,
+  .platform-governance-grid,
+  .platform-content-grid,
+  .org-overview-grid,
+  .org-content-grid,
+  .ops-content-grid,
+  .ops-mini-grid,
+  .ops-card-list--triple {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -998,7 +1405,24 @@ th {
   .footer-strip,
   .identity-strip,
   .platform-metric-grid,
-  .platform-content-grid {
+  .platform-governance-grid,
+  .platform-content-grid,
+  .org-overview-grid,
+  .org-content-grid,
+  .org-form-grid,
+  .org-identity-grid,
+  .org-option-grid,
+  .org-summary-meta,
+  .org-readonly-grid,
+  .org-profile-grid,
+  .org-search-toolbar,
+  .ops-filter-row,
+  .ops-filter-row--triple,
+  .ops-filter-row--double,
+  .ops-mini-grid,
+  .ops-two-column,
+  .ops-card-list--triple,
+  .ops-list-card--row {
     grid-template-columns: 1fr;
   }
 

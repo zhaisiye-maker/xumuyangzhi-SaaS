@@ -4,6 +4,20 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function normalizeArray(value) {
+  if (Array.isArray(value)) {
+    return value.filter(Boolean);
+  }
+  if (value === undefined || value === null || value === '') {
+    return [];
+  }
+  return [value].filter(Boolean);
+}
+
+function normalizeTemplatePage(path = '') {
+  return String(path || '').trim().replace(/^\//, '') || 'pages/messages/index';
+}
+
 function buildTemplateData(message = {}, customPayload = {}) {
   if (customPayload && Object.keys(customPayload).length) {
     return customPayload;
@@ -15,6 +29,40 @@ function buildTemplateData(message = {}, customPayload = {}) {
     time3: { value: timestamp },
     phrase4: { value: String(message.priority || '请处理').slice(0, 5) },
   };
+}
+
+function hasChannelEnabled(binding = {}, channel = '') {
+  const channels = normalizeArray(binding.channels).map((item) => String(item).toUpperCase());
+  if (!channels.length) {
+    return channel === 'INBOX';
+  }
+  return channels.includes(String(channel || '').toUpperCase());
+}
+
+function isSubscribed(binding = {}, templateId = '') {
+  const subscribeStatusMap = binding.subscribeStatusMap || {};
+  const status = String(subscribeStatusMap[templateId] || '').trim().toLowerCase();
+  return status === 'accept' || status === 'accepted';
+}
+
+function isWithinCooldown(lastLog, cooldownMinutes) {
+  const deliveredAt = Date.parse((lastLog || {}).deliveredAt || '');
+  if (!Number.isFinite(deliveredAt)) {
+    return false;
+  }
+  const cooldownMs = Math.max(Number(cooldownMinutes) || 0, 0) * 60 * 1000;
+  return cooldownMs > 0 && (Date.now() - deliveredAt) < cooldownMs;
+}
+
+async function findRecentSuccessfulDelivery(db, binding, rule, message) {
+  const result = await db.collection('message_delivery_logs').where({
+    tenantId: message.tenantId,
+    receiverOpenid: binding.openid,
+    channel: rule.channel,
+    messageId: message._id,
+    status: 'SUCCESS',
+  }).orderBy('deliveredAt', 'desc').limit(1).get();
+  return (result.data || [])[0] || null;
 }
 
 async function writeInboxMessage(db, message) {
@@ -32,10 +80,13 @@ async function sendMiniProgramMessage(binding, rule, message) {
   if (!rule.templateId) {
     return { channel: 'MINIPROGRAM', status: 'SKIPPED', errorMessage: '未配置小程序模板 ID' };
   }
+  if (!isSubscribed(binding, rule.templateId)) {
+    return { channel: 'MINIPROGRAM', status: 'SKIPPED', errorMessage: '用户未授权当前订阅模板' };
+  }
   const response = await cloud.openapi.subscribeMessage.send({
     touser: binding.openid,
     templateId: rule.templateId,
-    page: rule.miniprogramPage || 'pages/messages/index',
+    page: normalizeTemplatePage(rule.miniprogramPage),
     data: buildTemplateData(message, rule.templatePayload),
     lang: 'zh_CN',
   });
@@ -56,7 +107,7 @@ async function sendOfficialAccountMessage(binding, rule, message) {
       templateId: rule.templateId,
       miniprogram: {
         appid: binding.miniprogramAppId || '',
-        page: rule.miniprogramPage || 'pages/messages/index',
+        page: normalizeTemplatePage(rule.miniprogramPage),
       },
       data: buildTemplateData(message, rule.templatePayload),
     },
@@ -83,11 +134,43 @@ async function deliverByRule(db, binding, rule, message) {
     channel: rule.channel,
     messageId: message._id,
     retryCount: 0,
+    ruleId: rule._id || '',
   };
   try {
+    if (!hasChannelEnabled(binding, rule.channel)) {
+      const skipped = { channel: rule.channel, status: 'SKIPPED', errorMessage: '用户未启用当前接收渠道' };
+      await writeDeliveryLog(db, {
+        ...baseLog,
+        status: skipped.status,
+        requestPayload: {},
+        responsePayload: {},
+        errorMessage: skipped.errorMessage,
+        deliveredAt: '',
+      });
+      return skipped;
+    }
+
+    const recentSuccess = await findRecentSuccessfulDelivery(db, binding, rule, message);
+    if (isWithinCooldown(recentSuccess, rule.cooldownMinutes)) {
+      const skipped = { channel: rule.channel, status: 'SKIPPED', errorMessage: '命中冷却时间，跳过重复投递' };
+      await writeDeliveryLog(db, {
+        ...baseLog,
+        status: skipped.status,
+        requestPayload: {},
+        responsePayload: {},
+        errorMessage: skipped.errorMessage,
+        deliveredAt: '',
+      });
+      return skipped;
+    }
+
     let result;
     if (rule.channel === 'INBOX') {
-      result = await writeInboxMessage(db, message);
+      result = await writeInboxMessage(db, {
+        ...message,
+        miniprogramPage: rule.miniprogramPage || '',
+      });
+
     } else if (rule.channel === 'MINIPROGRAM') {
       result = await sendMiniProgramMessage(binding, rule, message);
     } else if (rule.channel === 'OFFICIAL_ACCOUNT') {
@@ -122,3 +205,4 @@ module.exports = {
   nowIso,
   deliverByRule,
 };
+

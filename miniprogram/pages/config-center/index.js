@@ -5,15 +5,6 @@ const tenantContext = require('../../utils/tenant-context');
 const permission = require('../../utils/permission');
 const { showError } = require('../../services/cloud');
 
-const SPECIES_LABEL_MAP = {
-  pig: '猪',
-  cattle: '牛',
-  sheep: '羊',
-  poultry: '鸡',
-  shrimp: '虾',
-  fish: '鱼',
-};
-
 function resolveCurrentFarm(farms = [], farmId = '') {
   return (farms || []).find((item) => item._id === farmId) || null;
 }
@@ -37,6 +28,10 @@ function hasLocation(farm = {}) {
 }
 
 Page({
+  onLoad(options) {
+    this.entryOptions = options || {};
+  },
+
   data: {
     session: null,
     farms: [],
@@ -48,7 +43,7 @@ Page({
     stages: [],
     rules: [],
     bootstrapSpeciesCode: 'pig',
-    selectedSpeciesLabel: SPECIES_LABEL_MAP.pig,
+    selectedSpeciesLabel: metadataService.resolveSpeciesLabel('pig'),
     enabledSpeciesLabel: '未导入',
     currentFarm: null,
     currentFarmName: '',
@@ -87,17 +82,17 @@ Page({
       speciesCode: 'pig',
       ruleCode: '',
       ruleName: '',
-      indicatorCode: 'temperature',
+      indicatorCode: '',
       operator: 'GT',
       thresholdValue: '',
       severity: 'MEDIUM',
       suggestion: '',
     },
+
   },
 
   resolveSpeciesLabel(speciesCode, templates = this.data.templates) {
-    const target = (templates || []).find((item) => item.speciesCode === speciesCode);
-    return (target && (target.displayName || target.speciesCode)) || SPECIES_LABEL_MAP[speciesCode] || speciesCode || '未选择';
+    return metadataService.resolveSpeciesLabel(speciesCode, templates);
   },
 
   resolveEnabledSpeciesLabel(configs, templates) {
@@ -132,75 +127,123 @@ Page({
 
   async onShow() {
     try {
-      const session = await sessionService.fetchSession();
-      const context = tenantContext.readContext();
-      const tenantId = context.tenantId || session.currentTenantId;
-      const farmsResult = await farmService.listFarms(tenantId, 'ACTIVE');
-      const farms = farmsResult.data.items || [];
-      const nextContext = {
-        tenantId,
-        farmId: context.farmId || (farms[0] && farms[0]._id) || '',
-        unitId: context.unitId || '',
-      };
-      tenantContext.persistContext(nextContext);
-      this.setData({
-        session,
-        farms,
-        context: nextContext,
-        roleLabel: permission.roleLabel(permission.getRole(session)),
-        canManage: permission.canManageTenant(session),
+      await sessionService.bootstrapTenantPage(this, {
+        initOptions: { includeSpeciesTemplates: true },
+        pagePath: '/pages/config-center/index',
+        onPageReady: async (pageState) => {
+          this.setData({
+            session: pageState.session,
+            farms: pageState.farms,
+            context: pageState.context,
+            templates: pageState.speciesTemplates,
+            roleLabel: permission.roleLabel(permission.getRole(pageState.session)),
+            canManage: permission.canManageTenant(pageState.session),
+          });
+          this.syncCurrentFarmState(pageState.farms, pageState.context.farmId);
+          await this.loadData(pageState.speciesTemplates);
+        },
+        onIntent: async (intent) => this.consumeMessageIntent(intent),
       });
-      this.syncCurrentFarmState(farms, nextContext.farmId);
-      await this.loadData();
     } catch (error) {
       showError(error.message || '配置中心加载失败');
     }
   },
 
-  async loadData() {
+
+
+  async loadData(speciesTemplates = this.data.templates) {
     const { context, indicatorForm, bootstrapSpeciesCode, farms } = this.data;
     const tenantId = context.tenantId;
-    const speciesCode = indicatorForm.speciesCode;
-    const [templatesResult, configsResult, indicatorsResult, stagesResult, rulesResult, unitsResult] = await Promise.all([
-      metadataService.listSpeciesTemplates(),
+    const templates = speciesTemplates && speciesTemplates.length
+      ? speciesTemplates
+      : ((((await metadataService.ensureSpeciesTemplates()) || {}).data || {}).items || []);
+    const selectedSpeciesCode = metadataService.pickSpeciesCode(
+      templates,
+      indicatorForm.speciesCode || bootstrapSpeciesCode,
+    );
+    const [configsResult, indicatorsResult, stagesResult, rulesResult, unitsResult] = await Promise.all([
       metadataService.listTenantSpeciesConfigs(tenantId),
-      metadataService.listIndicators(tenantId, speciesCode),
-      metadataService.listStages(tenantId, speciesCode),
+      metadataService.listIndicators(tenantId, selectedSpeciesCode),
+      metadataService.listStages(tenantId, selectedSpeciesCode),
       metadataService.listAlertRules(tenantId, context.farmId),
       farmService.listUnits({ tenantId, farmId: context.farmId, status: 'ACTIVE' }),
     ]);
 
-    const templates = templatesResult.data.items || [];
     const configs = configsResult.data.items || [];
+    const indicators = indicatorsResult.data.items || [];
+    const currentRuleIndicatorCode = (this.data.ruleForm || {}).indicatorCode || '';
+    const resolvedRuleIndicatorCode = indicators.some((item) => item.indicatorCode === currentRuleIndicatorCode)
+      ? currentRuleIndicatorCode
+      : ((indicators[0] && indicators[0].indicatorCode) || '');
 
     this.setData({
       templates,
       configs,
-      indicators: indicatorsResult.data.items || [],
+      indicators,
       stages: stagesResult.data.items || [],
       rules: rulesResult.data.items || [],
       units: unitsResult.data.items || [],
-      selectedSpeciesLabel: this.resolveSpeciesLabel(bootstrapSpeciesCode, templates),
+      bootstrapSpeciesCode: selectedSpeciesCode,
+      'unitForm.speciesCode': selectedSpeciesCode,
+      'indicatorForm.speciesCode': selectedSpeciesCode,
+      'stageForm.speciesCode': selectedSpeciesCode,
+      'ruleForm.speciesCode': selectedSpeciesCode,
+      'ruleForm.indicatorCode': resolvedRuleIndicatorCode,
+      selectedSpeciesLabel: this.resolveSpeciesLabel(selectedSpeciesCode, templates),
       enabledSpeciesLabel: this.resolveEnabledSpeciesLabel(configs, templates),
       currentFarmName: this.resolveFarmName(farms, context.farmId),
     });
   },
 
+
+  async consumeMessageIntent(intentPayload) {
+    const intent = intentPayload || sessionService.consumePageIntent('/pages/config-center/index', this.entryOptions);
+    if (!intentPayload) {
+      this.entryOptions = null;
+    }
+    if (!intent) {
+      return;
+    }
+
+    const nextContext = tenantContext.resolveIntentContext(this.data.session, this.data.context, intent, {
+      farms: this.data.farms,
+      autoSelectSingleFarm: true,
+    });
+    const contextChanged = nextContext.tenantId !== (this.data.context.tenantId || '') || nextContext.farmId !== (this.data.context.farmId || '');
+    if (contextChanged) {
+      tenantContext.persistContext(nextContext);
+      this.setData({ context: nextContext });
+      this.syncCurrentFarmState(this.data.farms, nextContext.farmId);
+      await this.loadData();
+    }
+
+    wx.showToast({ title: '已按消息上下文打开配置中心', icon: 'none' });
+  },
+
   handleInput(event) {
+
     const { group, field } = event.currentTarget.dataset;
     this.setData({
       [`${group}.${field}`]: event.detail.value,
     });
   },
 
-  handleFarmChange(event) {
+  async handleFarmChange(event) {
     const farm = event.detail;
-    const context = { ...this.data.context, farmId: farm._id };
+    if (!farm || !farm._id) {
+      return;
+    }
+    const context = tenantContext.switchFarm(this.data.context, farm._id);
     tenantContext.persistContext(context);
     this.setData({ context });
     this.syncCurrentFarmState(this.data.farms, farm._id);
-    this.loadData();
+    try {
+      await this.loadData();
+    } catch (error) {
+      showError(error.message || '切换场区失败');
+    }
   },
+
 
   selectSpecies(event) {
     const speciesCode = event.currentTarget.dataset.code;
@@ -212,7 +255,7 @@ Page({
       'stageForm.speciesCode': speciesCode,
       'ruleForm.speciesCode': speciesCode,
     }, () => {
-      this.loadData();
+      this.loadData().catch((error) => showError(error.message || '切换物种失败'));
     });
   },
 
@@ -254,7 +297,8 @@ Page({
         speciesCodes: [bootstrapSpeciesCode],
       });
       const farm = result.data.farm;
-      const nextContext = { ...context, farmId: farm._id };
+      const nextContext = tenantContext.switchFarm(context, farm._id);
+
       tenantContext.persistContext(nextContext);
       const farmsResult = await farmService.listFarms(context.tenantId, 'ACTIVE');
       const farms = farmsResult.data.items || [];

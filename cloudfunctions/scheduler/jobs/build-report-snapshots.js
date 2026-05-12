@@ -1,4 +1,6 @@
+const { createJobResult } = require('../lib/job-runner');
 const { nowIso } = require('../lib/notification');
+const { listAllDocs } = require('../lib/query');
 
 function sumBy(items = [], selector) {
   return items.reduce((total, item) => total + (Number(selector(item)) || 0), 0);
@@ -10,21 +12,14 @@ function toDateKey(value) {
 
 module.exports = async function buildReportSnapshots(db, event = {}) {
   const dateKey = toDateKey(event.dateKey || Date.now());
-  const [tenantsResult, farmsResult, unitsResult, alertsResult, tasksResult, profitsResult] = await Promise.all([
-    db.collection('tenants').where({ status: 'ACTIVE' }).limit(100).get(),
-    db.collection('farms').where({ status: 'ACTIVE' }).limit(200).get(),
-    db.collection('breeding_units').where({ status: 'ACTIVE' }).limit(500).get(),
-    db.collection('alerts').limit(500).get(),
-    db.collection('tasks').limit(500).get(),
-    db.collection('profit_snapshots').orderBy('snapshotDate', 'desc').limit(200).get(),
+  const [tenants, farms, units, alerts, tasks, profits] = await Promise.all([
+    listAllDocs(db, 'tenants', { status: 'ACTIVE' }, { batchSize: 100 }),
+    listAllDocs(db, 'farms', { status: 'ACTIVE' }, { batchSize: 100 }),
+    listAllDocs(db, 'breeding_units', { status: 'ACTIVE' }, { batchSize: 100 }),
+    listAllDocs(db, 'alerts', {}, { batchSize: 100 }),
+    listAllDocs(db, 'tasks', {}, { batchSize: 100 }),
+    listAllDocs(db, 'profit_snapshots', {}, { orderByField: 'snapshotDate', orderByDirection: 'desc', batchSize: 100 }),
   ]);
-
-  const tenants = tenantsResult.data || [];
-  const farms = farmsResult.data || [];
-  const units = unitsResult.data || [];
-  const alerts = alertsResult.data || [];
-  const tasks = tasksResult.data || [];
-  const profits = profitsResult.data || [];
 
   const docs = [];
   tenants.forEach((tenant) => {
@@ -78,8 +73,51 @@ module.exports = async function buildReportSnapshots(db, event = {}) {
   });
 
   await Promise.all(docs.map((item) => db.collection('report_snapshots').doc(item._id).set({ data: item })));
-  return {
-    dateKey,
-    snapshotCount: docs.length,
+
+  const sourceCounts = {
+    tenants: tenants.length,
+    farms: farms.length,
+    units: units.length,
+    alerts: alerts.length,
+    tasks: tasks.length,
+    profits: profits.length,
   };
+
+  return createJobResult({
+    stats: {
+      scannedCount: Object.values(sourceCounts).reduce((total, value) => total + value, 0),
+      processedCount: docs.length,
+      successCount: docs.length,
+      failureCount: 0,
+      skippedCount: 0,
+    },
+    steps: [
+      {
+        name: 'load-report-sources',
+        scannedCount: Object.values(sourceCounts).reduce((total, value) => total + value, 0),
+        processedCount: Object.values(sourceCounts).reduce((total, value) => total + value, 0),
+        successCount: Object.values(sourceCounts).reduce((total, value) => total + value, 0),
+        note: `dateKey=${dateKey}`,
+      },
+      {
+        name: 'compose-report-snapshots',
+        scannedCount: tenants.length,
+        processedCount: docs.length,
+        successCount: docs.length,
+        note: '按租户与场区生成日报快照文档。',
+      },
+      {
+        name: 'write-report-snapshots',
+        scannedCount: docs.length,
+        processedCount: docs.length,
+        successCount: docs.length,
+        note: '回写 report_snapshots 集合。',
+      },
+    ],
+    metadata: {
+      dateKey,
+      sourceCounts,
+      snapshotCount: docs.length,
+    },
+  });
 };

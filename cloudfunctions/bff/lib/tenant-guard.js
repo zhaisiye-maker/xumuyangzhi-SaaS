@@ -23,6 +23,7 @@ function buildPlatformMembership(session, tenantId) {
   return {
     _id: `platform__${tenantId}`,
     tenantId,
+    identityId: session?.identityId || session?.principalId || session?.openid || '',
     role: 'OWNER',
     status: 'ACTIVE',
     farmIds: [],
@@ -84,6 +85,17 @@ function ensureFarmScope(membership, farmId) {
   return true;
 }
 
+function ensureUnitScope(membership, unitId) {
+  if (!unitId) {
+    return true;
+  }
+
+  const scopedUnitIds = normalizeArray(membership.unitIds);
+  const visible = membership.role === 'OWNER' || scopedUnitIds.length === 0 || scopedUnitIds.includes(unitId);
+  assert(visible, 'FORBIDDEN', '无权访问当前养殖单元');
+  return true;
+}
+
 module.exports = {
   ROLE_WEIGHT,
   hasRole,
@@ -92,4 +104,6 @@ module.exports = {
   ensureRole,
   ensureTenantReadAccess,
   ensureFarmScope,
+  ensureUnitScope,
 };
+

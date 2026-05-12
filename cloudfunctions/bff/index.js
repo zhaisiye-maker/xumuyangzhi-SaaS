@@ -1,5 +1,6 @@
 const { cloud } = require('./lib/db');
-const { buildSession } = require('./lib/auth');
+const { buildSession, toClientSession } = require('./lib/auth');
+
 const { AppError, assert } = require('./lib/validator');
 const tenantHandlers = require('./handlers/tenant');
 const farmHandlers = require('./handlers/farm');
@@ -10,16 +11,22 @@ const analysisHandlers = require('./handlers/analysis');
 const reportingHandlers = require('./handlers/reporting');
 const aiHandlers = require('./handlers/ai');
 const messageHandlers = require('./handlers/message');
-
-
+const systemHandlers = require('./handlers/system');
 
 const ACTIONS = {
+  getSession: ({ session }) => toClientSession(session),
 
   createTenant: tenantHandlers.createTenant,
+
   listTenants: tenantHandlers.listTenants,
   switchTenant: tenantHandlers.switchTenant,
   getTenantProfile: tenantHandlers.getTenantProfile,
   updateTenantProfile: tenantHandlers.updateTenantProfile,
+  searchUsers: tenantHandlers.searchUsers,
+  updateMyProfile: tenantHandlers.updateMyProfile,
+  listTenantAuditLogs: tenantHandlers.listTenantAuditLogs,
+  getPlatformTenantAuditLogs: tenantHandlers.getPlatformTenantAuditLogs,
+  getPlatformGovernance: tenantHandlers.getPlatformGovernance,
   listMembers: tenantHandlers.listMembers,
   upsertMember: tenantHandlers.upsertMember,
   removeMember: tenantHandlers.removeMember,
@@ -84,6 +91,7 @@ const ACTIONS = {
   listMessageDeliveryLogs: messageHandlers.listMessageDeliveryLogs,
 
   getPlatformOverview: tenantHandlers.getPlatformOverview,
+  getSystemStatus: systemHandlers.getSystemStatus,
 };
 
 

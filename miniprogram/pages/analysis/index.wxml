@@ -69,32 +69,35 @@
           <text class="section-desc">先记录饲料、药品或人工，后续利润快照会自动引用。</text>
         </view>
       </view>
-      <view class="mini-segment">
-        <view
-          wx:for="{{costTypeOptions}}"
-          wx:key="code"
-          class="mini-segment__item {{costForm.costType === item.code ? 'mini-segment__item--active' : ''}}"
-          data-code="{{item.code}}"
-          bindtap="selectCostType"
-        >
-          {{item.label}}
+      <view wx:if="{{canManage}}">
+        <view class="mini-segment">
+          <view
+            wx:for="{{costTypeOptions}}"
+            wx:key="code"
+            class="mini-segment__item {{costForm.costType === item.code ? 'mini-segment__item--active' : ''}}"
+            data-code="{{item.code}}"
+            bindtap="selectCostType"
+          >
+            {{item.label}}
+          </view>
         </view>
-      </view>
-      <view class="form-grid">
-        <view class="form-field form-field--half">
-          <text class="form-label">成本日期</text>
-          <input class="form-input" data-group="costForm" data-field="bizDate" value="{{costForm.bizDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+        <view class="form-grid">
+          <view class="form-field form-field--half">
+            <text class="form-label">成本日期</text>
+            <input class="form-input" data-group="costForm" data-field="bizDate" value="{{costForm.bizDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+          </view>
+          <view class="form-field form-field--half">
+            <text class="form-label">金额</text>
+            <input class="form-input" type="digit" data-group="costForm" data-field="amount" value="{{costForm.amount}}" bindinput="handleInput" placeholder="请输入金额" placeholder-class="placeholder" />
+          </view>
         </view>
-        <view class="form-field form-field--half">
-          <text class="form-label">金额</text>
-          <input class="form-input" type="digit" data-group="costForm" data-field="amount" value="{{costForm.amount}}" bindinput="handleInput" placeholder="请输入金额" placeholder-class="placeholder" />
+        <view class="form-field">
+          <text class="form-label">备注</text>
+          <input class="form-input" data-group="costForm" data-field="note" value="{{costForm.note}}" bindinput="handleInput" placeholder="如：上午加料、常规保健" placeholder-class="placeholder" />
         </view>
+        <view class="action-button action-button--dark" bindtap="submitCost">保存成本</view>
       </view>
-      <view class="form-field">
-        <text class="form-label">备注</text>
-        <input class="form-input" data-group="costForm" data-field="note" value="{{costForm.note}}" bindinput="handleInput" placeholder="如：上午加料、常规保健" placeholder-class="placeholder" />
-      </view>
-      <view class="action-button action-button--dark" bindtap="submitCost">保存成本</view>
+      <view wx:else class="empty-copy">仅场长或老板可录入成本，当前账号可查看结果但不能写入。</view>
     </view>
 
     <view class="section-card">
@@ -105,21 +108,24 @@
           <text class="section-desc">记录最近售价，为利润测算提供参考。</text>
         </view>
       </view>
-      <view class="form-grid">
-        <view class="form-field form-field--half">
-          <text class="form-label">日期</text>
-          <input class="form-input" data-group="priceForm" data-field="priceDate" value="{{priceForm.priceDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+      <view wx:if="{{canManage}}">
+        <view class="form-grid">
+          <view class="form-field form-field--half">
+            <text class="form-label">日期</text>
+            <input class="form-input" data-group="priceForm" data-field="priceDate" value="{{priceForm.priceDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+          </view>
+          <view class="form-field form-field--half">
+            <text class="form-label">单价</text>
+            <input class="form-input" type="digit" data-group="priceForm" data-field="price" value="{{priceForm.price}}" bindinput="handleInput" placeholder="请输入单价" placeholder-class="placeholder" />
+          </view>
         </view>
-        <view class="form-field form-field--half">
-          <text class="form-label">单价</text>
-          <input class="form-input" type="digit" data-group="priceForm" data-field="price" value="{{priceForm.price}}" bindinput="handleInput" placeholder="请输入单价" placeholder-class="placeholder" />
+        <view class="form-field">
+          <text class="form-label">产品名称</text>
+          <input class="form-input" data-group="priceForm" data-field="productName" value="{{priceForm.productName}}" bindinput="handleInput" placeholder="如：生猪出栏、鲜奶、鸡蛋" placeholder-class="placeholder" />
         </view>
+        <view class="action-button" bindtap="submitPrice">保存单价</view>
       </view>
-      <view class="form-field">
-        <text class="form-label">产品名称</text>
-        <input class="form-input" data-group="priceForm" data-field="productName" value="{{priceForm.productName}}" bindinput="handleInput" placeholder="如：生猪出栏、鲜奶、鸡蛋" placeholder-class="placeholder" />
-      </view>
-      <view class="action-button" bindtap="submitPrice">保存单价</view>
+      <view wx:else class="empty-copy">仅场长或老板可录入销售单价，当前账号可查看价格结果。</view>
     </view>
   </view>
 
@@ -135,17 +141,20 @@
       <text class="result-ribbon-label">当前物种</text>
       <text class="result-ribbon-value">{{currentSpeciesLabel}}</text>
     </view>
-    <view class="form-grid">
-      <view class="form-field form-field--half">
-        <text class="form-label">快照日期</text>
-        <input class="form-input" data-group="snapshotForm" data-field="snapshotDate" value="{{snapshotForm.snapshotDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+    <view wx:if="{{canManage}}">
+      <view class="form-grid">
+        <view class="form-field form-field--half">
+          <text class="form-label">快照日期</text>
+          <input class="form-input" data-group="snapshotForm" data-field="snapshotDate" value="{{snapshotForm.snapshotDate}}" bindinput="handleInput" placeholder="2026-04-03" placeholder-class="placeholder" />
+        </view>
+        <view class="form-field form-field--half">
+          <text class="form-label">备注</text>
+          <input class="form-input" data-group="snapshotForm" data-field="note" value="{{snapshotForm.note}}" bindinput="handleInput" placeholder="可选备注" placeholder-class="placeholder" />
+        </view>
       </view>
-      <view class="form-field form-field--half">
-        <text class="form-label">备注</text>
-        <input class="form-input" data-group="snapshotForm" data-field="note" value="{{snapshotForm.note}}" bindinput="handleInput" placeholder="可选备注" placeholder-class="placeholder" />
-      </view>
+      <view class="action-button action-button--dark" bindtap="generateSnapshot">一键生成利润快照</view>
     </view>
-    <view class="action-button action-button--dark" bindtap="generateSnapshot">一键生成利润快照</view>
+    <view wx:else class="empty-copy">仅场长或老板可生成利润快照，当前账号可查看已有结果。</view>
   </view>
 
   <view class="section-card">

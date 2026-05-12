@@ -1,0 +1,17 @@
+{
+  "name": "muyun-zhiyang-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "install:all": "node scripts/install-all.js",
+    "sync:runtime": "node scripts/sync-runtime-config.js",
+    "sync:session-core": "node scripts/sync-session-core.js",
+    "test": "node scripts/run-tests.js",
+    "check:scripts": "node scripts/check-scripts.js",
+    "check:miniprogram": "node scripts/check-miniprogram.js",
+    "check:web": "npm --prefix web-admin run check",
+    "check:cloudfunctions": "node scripts/check-cloudfunctions.js",
+    "check": "npm run sync:runtime && npm run sync:session-core && npm run check:scripts && npm run test && npm run check:miniprogram && npm run check:web && npm run check:cloudfunctions"
+  }
+
+}

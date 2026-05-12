@@ -28,13 +28,28 @@ export async function getCurrentUser() {
   return data?.user || null;
 }
 
-export async function signInAnonymously() {
-  const { error } = await auth.signInAnonymously();
+function buildPasswordSignInParams(account, password) {
+  const normalizedAccount = String(account || '').trim();
+  if (!normalizedAccount) {
+    throw new Error('请输入账号或邮箱');
+  }
+  if (!password) {
+    throw new Error('请输入密码');
+  }
+
+  return normalizedAccount.includes('@')
+    ? { email: normalizedAccount, password }
+    : { username: normalizedAccount, password };
+}
+
+export async function signInWithAccountPassword({ account, password }) {
+  const { error } = await auth.signInWithPassword(buildPasswordSignInParams(account, password));
   if (error) {
-    throw new Error(pickErrorMessage(error, '匿名登录失败'));
+    throw new Error(pickErrorMessage(error, '账号密码登录失败'));
   }
   return getCloudSession();
 }
+
 
 export async function signOut() {
   const { error } = await auth.signOut();

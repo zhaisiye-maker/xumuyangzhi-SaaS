@@ -1,5 +1,6 @@
-const { COLLECTIONS, addDoc, listDocs, removeMany, safeGet, updateDoc, uniqueCode } = require('../lib/db');
-const { ensureFarmScope, ensureRole, ensureTenantReadAccess } = require('../lib/tenant-guard');
+const { COLLECTIONS, addDoc, listDocs, safeGet, updateDoc, uniqueCode } = require('../lib/db');
+const { ensureFarmScope, ensureRole, ensureTenantReadAccess, ensureUnitScope } = require('../lib/tenant-guard');
+
 
 const { assert, normalizeArray, pickPagination, pickSort, requireFields, sanitizeText } = require('../lib/validator');
 
@@ -138,13 +139,19 @@ async function listUnits({ session, payload }) {
     where.status = payload.status;
   }
 
-  const items = await listDocs(COLLECTIONS.breedingUnits, where, {
+  let items = await listDocs(COLLECTIONS.breedingUnits, where, {
     ...pickPagination(payload),
     ...pickSort(payload, 'updatedAt', 'desc'),
   });
 
+  const scopedUnitIds = normalizeArray(membership.unitIds);
+  if (membership.role !== 'OWNER' && scopedUnitIds.length) {
+    items = items.filter((item) => scopedUnitIds.includes(item._id));
+  }
+
   return { items };
 }
+
 
 async function createUnit({ session, payload }) {
   requireFields(payload, ['tenantId', 'farmId', 'unitName', 'speciesCode']);
@@ -176,6 +183,8 @@ async function updateUnit({ session, payload }) {
   const unit = await safeGet(COLLECTIONS.breedingUnits, payload.unitId);
   const membership = ensureRole(session, 'MANAGER', unit.tenantId);
   ensureFarmScope(membership, unit.farmId);
+  ensureUnitScope(membership, unit._id);
+
 
   const patch = {};
   ['unitName', 'speciesCode', 'stageCode', 'healthStatus', 'status', 'managerOpenid'].forEach((field) => {
@@ -207,9 +216,18 @@ async function removeUnit({ session, payload }) {
   const unit = await safeGet(COLLECTIONS.breedingUnits, payload.unitId);
   const membership = ensureRole(session, 'MANAGER', unit.tenantId);
   ensureFarmScope(membership, unit.farmId);
-  await updateDoc(COLLECTIONS.breedingUnits, payload.unitId, { status: 'ARCHIVED' });
-  await removeMany(COLLECTIONS.metricRecords, { unitId: payload.unitId, tenantId: unit.tenantId, deleted: true });
-  return { success: true };
+  ensureUnitScope(membership, unit._id);
+
+  await updateDoc(COLLECTIONS.breedingUnits, payload.unitId, {
+    status: 'ARCHIVED',
+    archivedAt: new Date().toISOString(),
+    archivedBy: session.openid,
+  });
+  return {
+    success: true,
+    unitId: payload.unitId,
+    metricHistoryPolicy: 'RETAIN',
+  };
 }
 
 module.exports = {

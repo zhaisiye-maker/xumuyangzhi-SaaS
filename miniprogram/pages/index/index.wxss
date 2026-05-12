@@ -132,6 +132,75 @@ page {
   background: #ececf0;
 }
 
+.landing-tenant-shell {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid #ececf0;
+}
+
+.landing-tenant-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+
+.landing-tenant-label,
+.landing-tenant-count,
+.landing-tenant-picker-title,
+.landing-tenant-picker-value {
+  display: block;
+  color: #8d8d92;
+}
+
+.landing-tenant-label,
+.landing-tenant-picker-title {
+  font-size: 22rpx;
+}
+
+.landing-tenant-value {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #111111;
+}
+
+.landing-tenant-meta {
+  text-align: right;
+}
+
+.landing-tenant-role {
+  display: inline-flex;
+  min-height: 44rpx;
+  padding: 0 16rpx;
+  border-radius: 999rpx;
+  background: #111111;
+  color: #ffffff;
+  font-size: 20rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.landing-tenant-count {
+  margin-top: 12rpx;
+  font-size: 20rpx;
+}
+
+.landing-tenant-picker {
+  margin-top: 18rpx;
+  padding: 24rpx;
+  border-radius: 26rpx;
+  background: #f8f8fa;
+  border: 1rpx solid #ededf1;
+}
+
+.landing-tenant-picker-value {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #6e6e73;
+}
+
 .landing-section {
   margin-top: 26rpx;
   padding: 30rpx;

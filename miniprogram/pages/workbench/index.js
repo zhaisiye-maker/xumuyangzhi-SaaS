@@ -79,17 +79,25 @@ function formatTasks(items = []) {
 
 function getFarmPickerState(farms = [], farmId = '') {
   const farmLabels = farms.map((item) => item.farmName || item.displayName || '未命名场区');
-  const currentFarmIndex = Math.max(farms.findIndex((item) => item._id === farmId), 0);
+  const matchedIndex = farms.findIndex((item) => item._id === farmId);
+  const currentFarmIndex = matchedIndex > -1 ? matchedIndex : 0;
+  const hasSelection = !!farmId && matchedIndex > -1;
   return {
     farmLabels,
     currentFarmIndex,
-    currentFarmLabel: farmLabels[currentFarmIndex] || '请选择场区',
-    farmHintText: farms.length ? '点按切换' : '请先创建场区',
+    currentFarmLabel: hasSelection ? (farmLabels[currentFarmIndex] || '请选择场区') : (farms.length === 1 ? (farmLabels[0] || '请选择场区') : '请选择场区'),
+    farmHintText: !farms.length ? '请先创建场区' : (hasSelection ? '点按切换' : (farms.length === 1 ? '当前唯一场区' : '请选择后查看场区数据')),
   };
 }
 
+
 Page({
+  onLoad(options) {
+    this.entryOptions = options || {};
+  },
+
   data: {
+
     session: null,
     farms: [],
     farmLabels: [],
@@ -113,38 +121,39 @@ Page({
 
   async onShow() {
     try {
-      const session = (await sessionService.fetchSession()) || {};
-      if (session.needsOnboarding) {
-        wx.navigateTo({ url: '/pages/onboarding/index' });
-        return;
-      }
-      await this.loadData(session);
+      await sessionService.bootstrapTenantPage(this, {
+        pagePath: '/pages/workbench/index',
+        onPageReady: async (pageState) => {
+          const session = pageState.session || {};
+          if (session.needsOnboarding) {
+            wx.navigateTo({ url: '/pages/onboarding/index' });
+            return { skipIntent: true };
+          }
+          await this.loadData(pageState);
+          return null;
+        },
+        onIntent: async (intent) => this.consumeMessageIntent(intent),
+      });
     } catch (error) {
       showError(error.message || '工作台加载失败');
     }
   },
 
-  async loadData(session) {
-    const context = tenantContext.readContext();
-    const tenantId = context.tenantId || session.currentTenantId;
-    const [tenantProfileResult, farmsResult, profitResult] = await Promise.all([
+  async loadData(sessionOrPageState) {
+    const pageState = sessionOrPageState && sessionOrPageState.context
+      ? sessionOrPageState
+      : await sessionService.initTenantPage({ session: sessionOrPageState });
+    const tenantId = pageState.tenantId;
+
+    const [tenantProfileResult, profitResult] = await Promise.all([
       tenantService.getTenantProfile(tenantId),
-      farmService.listFarms(tenantId, 'ACTIVE'),
       analysisService.getProfitOverview({ tenantId, limit: 1 }),
     ]);
 
-    const farms = farmsResult.data.items || [];
-    const nextContext = {
-      tenantId,
-      farmId: context.farmId || (farms[0] && farms[0]._id) || '',
-      unitId: context.unitId || '',
-    };
-    tenantContext.persistContext(nextContext);
-
     const [tasksResult, alertSummaryResult, dashboardResult, messageResult] = await Promise.all([
-      tenantService.listMyTasks({ tenantId, farmId: nextContext.farmId }),
-      alertsService.getAlertSummary({ tenantId, farmId: nextContext.farmId }),
-      reportingService.getRoleDashboard({ tenantId, farmId: nextContext.farmId, dateType: 'week' }),
+      tenantService.listMyTasks({ tenantId, farmId: pageState.context.farmId }),
+      alertsService.getAlertSummary({ tenantId, farmId: pageState.context.farmId }),
+      reportingService.getRoleDashboard({ tenantId, farmId: pageState.context.farmId, dateType: 'week' }),
       messageService.getMessageCenter({ tenantId, limit: 5 }),
     ]);
 
@@ -153,9 +162,9 @@ Page({
     const tasks = formatTasks(tasksResult.data.items || []);
 
     this.setData({
-      session,
-      farms,
-      context: nextContext,
+      session: pageState.session,
+      farms: pageState.farms,
+      context: pageState.context,
       tasks,
       hasTasks: tasks.length > 0,
       tasksCount: tasks.length,
@@ -168,12 +177,58 @@ Page({
       dashboardScopeLabel: (dashboard.scope || {}).scopeLabel || '租户总览',
       taskCompletionRateText: formatPercent((dashboard.summary || {}).taskCompletionRate || 0),
       unreadCount: messageCenter.unreadCount || 0,
-      roleLabel: permission.roleLabel(permission.getRole(session)) || '技术员',
-      ...getFarmPickerState(farms, nextContext.farmId),
+      roleLabel: permission.roleLabel(permission.getRole(pageState.session)) || '技术员',
+      ...getFarmPickerState(pageState.farms, pageState.context.farmId),
     });
   },
 
+  async consumeMessageIntent(intentPayload) {
+    const intent = intentPayload || sessionService.consumePageIntent('/pages/workbench/index', this.entryOptions);
+    if (!intentPayload) {
+      this.entryOptions = null;
+    }
+    if (!intent) {
+      return;
+    }
+
+    const nextContext = tenantContext.resolveIntentContext(this.data.session, this.data.context, intent, {
+      farms: this.data.farms,
+      autoSelectSingleFarm: true,
+    });
+    const contextChanged = nextContext.tenantId !== (this.data.context.tenantId || '') || nextContext.farmId !== (this.data.context.farmId || '');
+    if (contextChanged) {
+      tenantContext.persistContext(nextContext);
+      await this.loadData({
+        session: this.data.session,
+        farms: this.data.farms,
+        context: nextContext,
+        tenantId: nextContext.tenantId,
+      });
+    }
+
+
+    const { bizId } = intent;
+    if (!bizId) {
+      wx.showToast({ title: '已按消息上下文打开任务页面', icon: 'none' });
+      return;
+    }
+
+    const tasks = this.data.tasks || [];
+    const matchedIndex = tasks.findIndex((item) => item._id === bizId || item.taskId === bizId);
+    if (matchedIndex < 0) {
+      wx.showToast({ title: '目标任务不存在或已处理', icon: 'none' });
+      return;
+    }
+
+    const matchedTask = tasks[matchedIndex];
+    const nextTasks = [matchedTask].concat(tasks.filter((_, index) => index !== matchedIndex));
+    this.setData({ tasks: nextTasks });
+    wx.showToast({ title: '已定位到任务', icon: 'none' });
+  },
+
+
   async syncTask(taskId, status, note, successTitle) {
+
     await tenantService.updateMyTaskStatus({ taskId, status, note });
     wx.showToast({ title: successTitle, icon: 'success' });
     await this.loadData(this.data.session || {});
@@ -186,7 +241,8 @@ Page({
       return;
     }
 
-    const current = { ...this.data.context, farmId: farm._id };
+    const current = tenantContext.switchFarm(this.data.context, farm._id);
+
     tenantContext.persistContext(current);
     this.setData({
       context: current,

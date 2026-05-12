@@ -13,15 +13,35 @@
     <text class="landing-status-label">启动状态</text>
     <view wx:if="{{loading}}" class="landing-status-copy">正在同步账号、场区与权限信息…</view>
     <view wx:elif="{{error}}" class="landing-status-copy">{{error}}</view>
-    <view wx:else class="landing-status-grid">
-      <view class="landing-status-item">
-        <text class="landing-status-item-label">企业档案</text>
-        <text class="landing-status-item-value">{{session.currentTenantId ? '已创建' : '未创建'}}</text>
+    <view wx:else>
+      <view class="landing-status-grid">
+        <view class="landing-status-item">
+          <text class="landing-status-item-label">企业档案</text>
+          <text class="landing-status-item-value">{{session.currentTenantId ? '已创建' : '未创建'}}</text>
+        </view>
+        <view class="landing-status-divider"></view>
+        <view class="landing-status-item landing-status-item--right">
+          <text class="landing-status-item-label">系统准备</text>
+          <text class="landing-status-item-value">{{session.needsOnboarding ? '待初始化' : '已就绪'}}</text>
+        </view>
       </view>
-      <view class="landing-status-divider"></view>
-      <view class="landing-status-item landing-status-item--right">
-        <text class="landing-status-item-label">系统准备</text>
-        <text class="landing-status-item-value">{{session.needsOnboarding ? '待初始化' : '已就绪'}}</text>
+      <view class="landing-tenant-shell">
+        <view class="landing-tenant-top">
+          <view>
+            <text class="landing-tenant-label">当前租户</text>
+            <text class="landing-tenant-value">{{currentTenantLabel}}</text>
+          </view>
+          <view class="landing-tenant-meta">
+            <text class="landing-tenant-role">{{currentRoleLabel}}</text>
+            <text class="landing-tenant-count">{{tenantCountText}}</text>
+          </view>
+        </view>
+        <picker wx:if="{{tenantOptions.length}}" mode="selector" range="{{tenantLabels}}" value="{{currentTenantIndex}}" bindchange="handleTenantChange" disabled="{{!canSwitchTenant}}">
+          <view class="landing-tenant-picker">
+            <text class="landing-tenant-picker-title">切换租户</text>
+            <text class="landing-tenant-picker-value">{{canSwitchTenant ? '点按切换企业上下文' : '当前只有一个可用租户'}}</text>
+          </view>
+        </picker>
       </view>
     </view>
   </view>
@@ -78,3 +98,4 @@
     </view>
   </view>
 </view>
+

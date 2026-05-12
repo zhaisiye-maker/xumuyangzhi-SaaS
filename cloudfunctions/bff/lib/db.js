@@ -34,6 +34,8 @@ const COLLECTIONS = {
   notificationRules: 'notification_rules',
   messageDeliveryLogs: 'message_delivery_logs',
   messageInbox: 'message_inbox',
+  tenantAuditLogs: 'tenant_audit_logs',
+  schedulerJobRuns: 'scheduler_job_runs',
 };
 
 function nowIso() {
@@ -97,7 +99,39 @@ async function listDocs(collectionName, where = {}, options = {}) {
   return result.data || [];
 }
 
+async function listAllDocs(collectionName, where = {}, options = {}) {
+  const batchSize = Math.max(1, Math.min(Number(options.batchSize) || Number(options.limit) || 100, 100));
+  const maxItems = Number.isFinite(options.maxItems) && options.maxItems > 0
+    ? Math.floor(options.maxItems)
+    : Infinity;
+  const items = [];
+  let skip = Number.isFinite(options.skip) && options.skip > 0 ? Math.floor(options.skip) : 0;
+
+  while (items.length < maxItems) {
+    const remaining = Number.isFinite(maxItems) ? Math.max(maxItems - items.length, 0) : batchSize;
+    const limit = Number.isFinite(maxItems) ? Math.min(batchSize, remaining) : batchSize;
+    if (limit <= 0) {
+      break;
+    }
+
+    const batch = await listDocs(collectionName, where, {
+      ...options,
+      skip,
+      limit,
+    });
+    items.push(...batch);
+
+    if (batch.length < limit) {
+      break;
+    }
+    skip += batch.length;
+  }
+
+  return items;
+}
+
 async function countDocs(collectionName, where = {}) {
+
   const result = await db.collection(collectionName).where(where).count();
   return result.total || 0;
 }
@@ -173,7 +207,9 @@ module.exports = {
   uniqueCode,
   safeGet,
   listDocs,
+  listAllDocs,
   countDocs,
+
   putDoc,
   addDoc,
   updateDoc,

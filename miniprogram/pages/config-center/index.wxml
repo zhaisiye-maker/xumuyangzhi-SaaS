@@ -288,7 +288,8 @@
       </view>
       <view class="field-card">
         <text class="field-label">指标代号</text>
-        <input class="field-input" data-group="ruleForm" data-field="indicatorCode" value="{{ruleForm.indicatorCode}}" bindinput="handleInput" placeholder="例如：temperature" placeholder-class="field-placeholder" />
+        <input class="field-input" data-group="ruleForm" data-field="indicatorCode" value="{{ruleForm.indicatorCode}}" bindinput="handleInput" placeholder="例如：oxygen / water_temp / feed_intake" placeholder-class="field-placeholder" />
+
       </view>
       <view class="field-card">
         <text class="field-label">触发条件</text>

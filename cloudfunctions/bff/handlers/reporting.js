@@ -1,5 +1,5 @@
-const { COLLECTIONS, countDocs, listDocs, safeGet } = require('../lib/db');
-const { ensureFarmScope, ensureRole, ensureTenantReadAccess, hasRole } = require('../lib/tenant-guard');
+const { COLLECTIONS, listDocs, safeGet } = require('../lib/db');
+const { ensureFarmScope, ensureRole, ensureTenantReadAccess } = require('../lib/tenant-guard');
 const { normalizeArray, pickPagination, sanitizeText, requireFields } = require('../lib/validator');
 
 function pad(value) {
@@ -32,13 +32,6 @@ function formatDateLabel(dateKey) {
 
 function sumBy(items = [], selector) {
   return items.reduce((total, item) => total + (Number(selector(item)) || 0), 0);
-}
-
-function averageBy(items = [], selector) {
-  if (!items.length) {
-    return 0;
-  }
-  return Number((sumBy(items, selector) / items.length).toFixed(1));
 }
 
 function normalizeFarmScope(items = [], membership) {
@@ -98,10 +91,10 @@ function resolveStatusSummary(tasks = []) {
 }
 
 async function loadScopedFarms(tenantId, membership, farmId) {
-  const farms = await listDocs(COLLECTIONS.farms, { tenantId, status: 'ACTIVE' }, {
+  const farms = await listAllDocs(COLLECTIONS.farms, { tenantId, status: 'ACTIVE' }, {
     orderByField: 'updatedAt',
     orderByDirection: 'desc',
-    limit: 200,
+    batchSize: 100,
   });
   const scoped = normalizeFarmScope(farms, membership);
   if (!farmId) {
@@ -131,6 +124,76 @@ function sortByNumber(items = [], selector) {
   return [...items].sort((left, right) => (Number(selector(right)) || 0) - (Number(selector(left)) || 0));
 }
 
+function buildMetricDefinitionIndex(definitions = []) {
+  return (definitions || []).reduce((result, item) => {
+    const indicatorCode = sanitizeText(item.indicatorCode);
+    if (!indicatorCode) {
+      return result;
+    }
+    const speciesCode = sanitizeText(item.speciesCode);
+    const definition = {
+      ...item,
+      indicatorCode,
+      speciesCode,
+      threshold: item.threshold || {},
+    };
+    result[indicatorCode] = result[indicatorCode] || definition;
+    if (speciesCode) {
+      result[`${speciesCode}__${indicatorCode}`] = definition;
+    }
+    return result;
+  }, {});
+}
+
+function resolveMetricDefinition(record = {}, definitionIndex = {}) {
+  const speciesCode = sanitizeText(record.speciesCode);
+  const indicatorCode = sanitizeText(record.indicatorCode);
+  if (!indicatorCode) {
+    return null;
+  }
+  return definitionIndex[`${speciesCode}__${indicatorCode}`] || definitionIndex[indicatorCode] || null;
+}
+
+function isMetricException(record = {}, definitionIndex = {}) {
+  const definition = resolveMetricDefinition(record, definitionIndex);
+  if (!definition) {
+    return false;
+  }
+  const threshold = definition.threshold || {};
+  const value = Number(record.value);
+  if (!Number.isFinite(value)) {
+    return false;
+  }
+  const min = Number(threshold.min);
+  const max = Number(threshold.max);
+  const hasMin = Number.isFinite(min);
+  const hasMax = Number.isFinite(max);
+  if (!hasMin && !hasMax) {
+    return false;
+  }
+  return (hasMin && value < min) || (hasMax && value > max);
+}
+
+function resolveMetricSeries(items = [], preferredCode = '') {
+  const normalizedCode = sanitizeText(preferredCode);
+  const sourceItems = Array.isArray(items) ? items : [];
+  if (!sourceItems.length) {
+    return {
+      indicatorCode: normalizedCode,
+      items: [],
+    };
+  }
+
+  const fallbackCode = sanitizeText(sourceItems[0].indicatorCode);
+  const targetCode = normalizedCode || fallbackCode;
+  const filteredItems = sourceItems.filter((item) => sanitizeText(item.indicatorCode) === targetCode);
+
+  return {
+    indicatorCode: filteredItems.length ? targetCode : fallbackCode,
+    items: filteredItems.length ? filteredItems : sourceItems.filter((item) => sanitizeText(item.indicatorCode) === fallbackCode),
+  };
+}
+
 async function getRoleDashboard({ session, payload }) {
   requireFields(payload, ['tenantId']);
   const membership = ensureTenantReadAccess(session, 'TECHNICIAN', payload.tenantId);
@@ -141,12 +204,16 @@ async function getRoleDashboard({ session, payload }) {
   const farms = await loadScopedFarms(payload.tenantId, membership, payload.farmId);
   const farmIds = farms.map((item) => item._id);
   const dateKeys = buildDateKeys(payload.dateType, payload.endDate);
+  const metricWhere = { tenantId: payload.tenantId };
+  if (sanitizeText(payload.indicatorCode)) {
+    metricWhere.indicatorCode = sanitizeText(payload.indicatorCode);
+  }
   const [units, alerts, tasks, snapshots, metricDaily] = await Promise.all([
-    listDocs(COLLECTIONS.breedingUnits, { tenantId: payload.tenantId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 300 }),
-    listDocs(COLLECTIONS.alerts, { tenantId: payload.tenantId }, { orderByField: 'createdAt', orderByDirection: 'desc', limit: 300 }),
-    listDocs(COLLECTIONS.tasks, { tenantId: payload.tenantId }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 300 }),
-    listDocs(COLLECTIONS.profitSnapshots, { tenantId: payload.tenantId }, { orderByField: 'snapshotDate', orderByDirection: 'desc', limit: 60 }),
-    listDocs(COLLECTIONS.metricAggDaily, { tenantId: payload.tenantId, indicatorCode: sanitizeText(payload.indicatorCode, 'temperature') }, { orderByField: 'bucketDate', orderByDirection: 'desc', limit: 500 }),
+    listAllDocs(COLLECTIONS.breedingUnits, { tenantId: payload.tenantId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.alerts, { tenantId: payload.tenantId }, { orderByField: 'createdAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.tasks, { tenantId: payload.tenantId }, { orderByField: 'updatedAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.profitSnapshots, { tenantId: payload.tenantId }, { orderByField: 'snapshotDate', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.metricAggDaily, metricWhere, { orderByField: 'bucketDate', orderByDirection: 'desc', batchSize: 100 }),
   ]);
 
   const scopedUnits = filterByFarmIds(units, farmIds);
@@ -154,6 +221,7 @@ async function getRoleDashboard({ session, payload }) {
   const scopedTasks = filterByFarmIds(tasks, farmIds);
   const scopedSnapshots = filterByFarmIds(snapshots, farmIds);
   const scopedMetricDaily = filterByFarmIds(metricDaily, farmIds).filter((item) => dateKeys.includes(item.bucketDate));
+  const metricSeries = resolveMetricSeries(scopedMetricDaily, payload.indicatorCode);
   const taskSummary = resolveStatusSummary(scopedTasks);
   const latestSnapshot = scopedSnapshots[0] || null;
 
@@ -163,8 +231,10 @@ async function getRoleDashboard({ session, payload }) {
       tenantId: payload.tenantId,
       farmIds,
       farmId: payload.farmId || (farmIds[0] || ''),
-      scopeLabel: membership.role === 'OWNER' ? '企业总览' : (membership.role === 'MANAGER' ? '场长视角' : '养殖员视角'),
+      scopeLabel: membership.role === 'OWNER' ? '企业总览' : (membership.role === 'MANAGER' ? '场长视角' : '技术员视角'),
+      metricIndicatorCode: metricSeries.indicatorCode,
     },
+    metricIndicatorCode: metricSeries.indicatorCode,
     summary: {
       farmCount: farms.length,
       unitCount: scopedUnits.length,
@@ -174,7 +244,7 @@ async function getRoleDashboard({ session, payload }) {
       profitEstimate: latestSnapshot ? Number(latestSnapshot.estimatedProfit) || 0 : 0,
     },
     charts: {
-      metricTrend: buildMetricTrend(scopedMetricDaily, dateKeys),
+      metricTrend: buildMetricTrend(metricSeries.items, dateKeys),
       alertTrend: buildCountTrend(scopedAlerts, dateKeys),
     },
     latestSnapshot,
@@ -186,18 +256,23 @@ async function getFarmReport({ session, payload }) {
   const membership = ensureRole(session, 'MANAGER', payload.tenantId);
   ensureFarmScope(membership, payload.farmId);
   const dateKeys = buildDateKeys(payload.dateType, payload.endDate);
+  const metricWhere = { tenantId: payload.tenantId, farmId: payload.farmId };
+  if (sanitizeText(payload.indicatorCode)) {
+    metricWhere.indicatorCode = sanitizeText(payload.indicatorCode);
+  }
   const [farm, units, alerts, tasks, memberships, metricDaily, metricRecords, latestProfit] = await Promise.all([
     safeGet(COLLECTIONS.farms, payload.farmId),
-    listDocs(COLLECTIONS.breedingUnits, { tenantId: payload.tenantId, farmId: payload.farmId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 200 }),
-    listDocs(COLLECTIONS.alerts, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'createdAt', orderByDirection: 'desc', limit: 300 }),
-    listDocs(COLLECTIONS.tasks, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 300 }),
-    listDocs(COLLECTIONS.tenantMemberships, { tenantId: payload.tenantId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 100 }),
-    listDocs(COLLECTIONS.metricAggDaily, { tenantId: payload.tenantId, farmId: payload.farmId, indicatorCode: sanitizeText(payload.indicatorCode, 'temperature') }, { orderByField: 'bucketDate', orderByDirection: 'desc', limit: 500 }),
-    listDocs(COLLECTIONS.metricRecords, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'ts', orderByDirection: 'desc', limit: 300 }),
+    listAllDocs(COLLECTIONS.breedingUnits, { tenantId: payload.tenantId, farmId: payload.farmId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.alerts, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'createdAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.tasks, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'updatedAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.tenantMemberships, { tenantId: payload.tenantId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.metricAggDaily, metricWhere, { orderByField: 'bucketDate', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.metricRecords, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'ts', orderByDirection: 'desc', batchSize: 100 }),
     listDocs(COLLECTIONS.profitSnapshots, { tenantId: payload.tenantId, farmId: payload.farmId }, { orderByField: 'snapshotDate', orderByDirection: 'desc', limit: 1 }),
   ]);
   const memberIndex = buildMemberIndex(memberships);
   const visibleMembers = memberships.filter((item) => item.role === 'TECHNICIAN' || item.role === 'MANAGER');
+  const metricSeries = resolveMetricSeries(metricDaily.filter((item) => dateKeys.includes(item.bucketDate)), payload.indicatorCode);
   const subordinateStats = visibleMembers.map((member) => {
     const identityKey = member.openid || member.userId || member.customUserId;
     const ownedMetrics = metricRecords.filter((item) => item.createdBy && item.createdBy === identityKey);
@@ -206,7 +281,7 @@ async function getFarmReport({ session, payload }) {
       memberId: member._id,
       displayName: member.displayName || member.openid || '未命名成员',
       role: member.role,
-      roleLabel: member.role === 'MANAGER' ? '场长' : '养殖员',
+      roleLabel: member.role === 'MANAGER' ? '场长' : '技术员',
       metricCount: ownedMetrics.length,
       alertCount: alerts.filter((item) => item.createdBy === identityKey && item.status === 'OPEN').length,
       taskDoneCount: ownedTasks.filter((item) => ['DONE', 'CLOSED'].includes(item.status)).length,
@@ -219,6 +294,7 @@ async function getFarmReport({ session, payload }) {
 
   return {
     farm,
+    metricIndicatorCode: metricSeries.indicatorCode,
     summary: {
       unitCount: units.length,
       quantityTotal: sumBy(units, (item) => item.quantity),
@@ -227,7 +303,7 @@ async function getFarmReport({ session, payload }) {
       taskCompletionRate: taskSummary.completionRate,
       latestProfit: latestProfit[0] ? Number(latestProfit[0].estimatedProfit) || 0 : 0,
     },
-    metricTrend: buildMetricTrend(metricDaily.filter((item) => dateKeys.includes(item.bucketDate)), dateKeys),
+    metricTrend: buildMetricTrend(metricSeries.items, dateKeys),
     alertSummary: {
       openCount: openAlerts.length,
       closedCount: alerts.filter((item) => item.status === 'CLOSED').length,
@@ -246,15 +322,20 @@ async function getTenantReport({ session, payload }) {
   requireFields(payload, ['tenantId']);
   const membership = ensureRole(session, 'OWNER', payload.tenantId);
   const dateKeys = buildDateKeys(payload.dateType, payload.endDate);
+  const metricWhere = { tenantId: payload.tenantId };
+  if (sanitizeText(payload.indicatorCode)) {
+    metricWhere.indicatorCode = sanitizeText(payload.indicatorCode);
+  }
   const [farms, alerts, tasks, snapshots, memberships, metricDaily] = await Promise.all([
     loadScopedFarms(payload.tenantId, membership),
-    listDocs(COLLECTIONS.alerts, { tenantId: payload.tenantId }, { orderByField: 'createdAt', orderByDirection: 'desc', limit: 500 }),
-    listDocs(COLLECTIONS.tasks, { tenantId: payload.tenantId }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 500 }),
-    listDocs(COLLECTIONS.profitSnapshots, { tenantId: payload.tenantId }, { orderByField: 'snapshotDate', orderByDirection: 'desc', limit: 120 }),
-    listDocs(COLLECTIONS.tenantMemberships, { tenantId: payload.tenantId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 100 }),
-    listDocs(COLLECTIONS.metricAggDaily, { tenantId: payload.tenantId, indicatorCode: sanitizeText(payload.indicatorCode, 'temperature') }, { orderByField: 'bucketDate', orderByDirection: 'desc', limit: 600 }),
+    listAllDocs(COLLECTIONS.alerts, { tenantId: payload.tenantId }, { orderByField: 'createdAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.tasks, { tenantId: payload.tenantId }, { orderByField: 'updatedAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.profitSnapshots, { tenantId: payload.tenantId }, { orderByField: 'snapshotDate', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.tenantMemberships, { tenantId: payload.tenantId, status: 'ACTIVE' }, { orderByField: 'updatedAt', orderByDirection: 'desc', batchSize: 100 }),
+    listAllDocs(COLLECTIONS.metricAggDaily, metricWhere, { orderByField: 'bucketDate', orderByDirection: 'desc', batchSize: 100 }),
   ]);
 
+  const metricSeries = resolveMetricSeries(metricDaily.filter((item) => dateKeys.includes(item.bucketDate)), payload.indicatorCode);
   const farmRanking = farms.map((farm) => {
     const farmAlerts = alerts.filter((item) => item.farmId === farm._id && item.status === 'OPEN');
     const farmSnapshots = snapshots.filter((item) => item.farmId === farm._id);
@@ -287,6 +368,7 @@ async function getTenantReport({ session, payload }) {
 
   return {
     tenantId: payload.tenantId,
+    metricIndicatorCode: metricSeries.indicatorCode,
     summary: {
       farmCount: farms.length,
       memberCount: memberships.length,
@@ -304,7 +386,7 @@ async function getTenantReport({ session, payload }) {
       { label: '低风险', value: alerts.filter((item) => item.status === 'OPEN' && item.severity === 'LOW').length },
     ],
     managerPerformance: sortByNumber(managerPerformance, (item) => item.completionRate),
-    metricTrend: buildMetricTrend(metricDaily.filter((item) => dateKeys.includes(item.bucketDate)), dateKeys),
+    metricTrend: buildMetricTrend(metricSeries.items, dateKeys),
   };
 }
 
@@ -314,17 +396,25 @@ async function listSubordinateMetrics({ session, payload }) {
   if (payload.farmId) {
     ensureFarmScope(membership, payload.farmId);
   }
-  const records = await listDocs(COLLECTIONS.metricRecords, payload.farmId ? { tenantId: payload.tenantId, farmId: payload.farmId } : { tenantId: payload.tenantId }, {
-    orderByField: 'ts',
-    orderByDirection: 'desc',
-    limit: 300,
-  });
-  const memberships = await listDocs(COLLECTIONS.tenantMemberships, { tenantId: payload.tenantId, status: 'ACTIVE' }, {
-    orderByField: 'updatedAt',
-    orderByDirection: 'desc',
-    limit: 100,
-  });
+  const [records, memberships, indicatorDefinitions] = await Promise.all([
+    listAllDocs(COLLECTIONS.metricRecords, payload.farmId ? { tenantId: payload.tenantId, farmId: payload.farmId } : { tenantId: payload.tenantId }, {
+      orderByField: 'ts',
+      orderByDirection: 'desc',
+      batchSize: 100,
+    }),
+    listAllDocs(COLLECTIONS.tenantMemberships, { tenantId: payload.tenantId, status: 'ACTIVE' }, {
+      orderByField: 'updatedAt',
+      orderByDirection: 'desc',
+      batchSize: 100,
+    }),
+    listAllDocs(COLLECTIONS.indicatorDefinitions, { tenantId: payload.tenantId }, {
+      orderByField: 'updatedAt',
+      orderByDirection: 'desc',
+      batchSize: 100,
+    }),
+  ]);
   const memberIndex = buildMemberIndex(memberships);
+  const definitionIndex = buildMetricDefinitionIndex(indicatorDefinitions);
   const bucket = {};
   records.forEach((item) => {
     if (payload.indicatorCode && item.indicatorCode !== payload.indicatorCode) {
@@ -342,7 +432,7 @@ async function listSubordinateMetrics({ session, payload }) {
       };
     }
     bucket[operatorId].recordCount += 1;
-    if (Number(item.value) > 0 && ['temperature', 'humidity'].includes(item.indicatorCode)) {
+    if (isMetricException(item, definitionIndex)) {
       bucket[operatorId].exceptionCount += 1;
     }
   });
@@ -364,10 +454,10 @@ async function listSubordinateTasks({ session, payload }) {
   if (payload.farmId) {
     where.farmId = payload.farmId;
   }
-  const items = await listDocs(COLLECTIONS.tasks, where, {
+  const items = await listAllDocs(COLLECTIONS.tasks, where, {
     orderByField: 'dueAt',
     orderByDirection: 'asc',
-    limit: 300,
+    batchSize: 100,
   });
   const filtered = payload.status ? items.filter((item) => item.status === payload.status) : items;
   const pagination = pickPagination(payload);

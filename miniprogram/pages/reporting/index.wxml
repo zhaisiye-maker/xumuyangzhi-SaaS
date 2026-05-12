@@ -53,14 +53,36 @@
     </view>
   </picker>
 
+  <view wx:if="{{indicatorOptions.length}}" class="section-card section-card--compact">
+    <view class="section-heading section-heading--compact">
+      <view>
+        <text class="section-title">分析指标</text>
+        <text class="section-desc">当前趋势按 {{activeIndicatorLabel}} 聚合，可切换到租户已启用的其他指标。</text>
+      </view>
+    </view>
+    <view class="indicator-row">
+      <view
+        wx:for="{{indicatorOptions}}"
+        wx:key="code"
+        class="indicator-chip {{item.activeClass}}"
+        data-code="{{item.code}}"
+        bindtap="switchIndicator"
+      >
+        {{item.label}}
+      </view>
+    </view>
+  </view>
+
   <chart-panel title="指标均值趋势" subtitle="按日聚合" points="{{dashboard.metricTrend}}" />
+
   <chart-panel title="预警数量趋势" subtitle="近周期风险波动" points="{{dashboard.alertTrend}}" />
 
   <view wx:if="{{farmReport}}" class="section-card">
     <view class="section-heading">
       <view>
         <text class="section-title">场区执行画像</text>
-        <text class="section-desc">聚焦场长对所辖养殖员的执行表现与风险分布。</text>
+        <text class="section-desc">聚焦场长对所辖技术员的执行表现与风险分布。</text>
+
       </view>
       <view class="mini-pill">{{farmReport.summary.highAlertCount}} 高风险</view>
     </view>

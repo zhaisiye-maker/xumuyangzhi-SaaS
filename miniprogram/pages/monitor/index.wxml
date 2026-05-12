@@ -10,7 +10,8 @@
         <text class="monitor-hero-pill-value">{{summaryCards[2] ? summaryCards[2].value : 0}}</text>
       </view>
     </view>
-    <text class="monitor-desc">按场区筛选最近指标与单元状态，巡场时可快速补录关键数据。</text>
+    <text class="monitor-desc">按场区筛选最近指标与单元状态，巡场时可快速补录租户自定义监测数据。</text>
+
     <view class="monitor-hero-meta">
       <text class="monitor-hero-chip">{{farmLabels[currentFarmIndex] || '未选择场区'}}</text>
       <text class="monitor-hero-chip">{{units.length}} 个养殖单元</text>
@@ -131,6 +132,7 @@
         <view class="record-tag">{{item.unitLabel}}</view>
       </view>
     </view>
-    <view wx:else class="empty-copy">当前还没有监测记录，建议先录入一条温度或采食量数据。</view>
+    <view wx:else class="empty-copy">当前还没有监测记录，建议先录入一条现场指标数据。</view>
+
   </view>
 </view>

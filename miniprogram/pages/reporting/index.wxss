@@ -197,7 +197,12 @@ page {
   padding: 30rpx;
 }
 
+.section-card--compact {
+  padding: 28rpx 30rpx;
+}
+
 .section-card--accent {
+
   background: linear-gradient(180deg, #fffdf9 0%, #f4efe4 100%);
 }
 

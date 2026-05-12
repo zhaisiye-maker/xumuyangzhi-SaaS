@@ -1,6 +1,6 @@
 const sessionService = require('../../services/session');
 const alertsService = require('../../services/alerts');
-const farmService = require('../../services/farm');
+const metadataService = require('../../services/metadata');
 const tenantContext = require('../../utils/tenant-context');
 const format = require('../../utils/format');
 const { showError } = require('../../services/cloud');
@@ -11,15 +11,6 @@ const SEVERITY_OPTIONS = [
   { code: 'MEDIUM', label: '中风险' },
   { code: 'LOW', label: '低风险' },
 ];
-
-const SPECIES_LABEL_MAP = {
-  pig: '猪',
-  cattle: '牛',
-  sheep: '羊',
-  poultry: '鸡',
-  shrimp: '虾',
-  fish: '鱼',
-};
 
 function getFarmPickerState(farms = [], farmId = '') {
   const labels = farms.map((item) => item.farmName || item.unitName || '未命名场区');
@@ -36,11 +27,11 @@ function normalizeSourceLabel(source) {
   return source;
 }
 
-function getSpeciesLabel(speciesCode = '') {
-  return SPECIES_LABEL_MAP[speciesCode] || speciesCode || '通用物种';
+function getSpeciesLabel(speciesCode = '', templates = []) {
+  return metadataService.resolveSpeciesLabel(speciesCode, templates);
 }
 
-function normalizeAlertItem(item = {}) {
+function normalizeAlertItem(item = {}, templates = []) {
   const latestMetricValue = item.latestMetricValue;
   return {
     ...item,
@@ -49,18 +40,24 @@ function normalizeAlertItem(item = {}) {
     timeText: format.formatDate(item.latestMetricAt || item.updatedAt || item.createdAt),
     sourceLabel: normalizeSourceLabel(item.source),
     latestMetricText: latestMetricValue === 0 || latestMetricValue ? `${latestMetricValue}` : '',
-    speciesText: getSpeciesLabel(item.speciesCode),
+    speciesText: getSpeciesLabel(item.speciesCode, templates),
     unitText: item.unitName || '未绑定单元',
   };
 }
 
 Page({
+  onLoad(options) {
+    this.entryOptions = options || {};
+  },
+
   data: {
+
     session: null,
     farms: [],
     farmLabels: [],
     currentFarmIndex: 0,
     context: {},
+    speciesTemplates: [],
     summary: {},
     alerts: [],
     filteredAlerts: [],
@@ -70,39 +67,38 @@ Page({
 
   async onShow() {
     try {
-      const session = await sessionService.fetchSession();
-      const context = tenantContext.readContext();
-      const tenantId = context.tenantId || session.currentTenantId;
-      const farmsResult = await farmService.listFarms(tenantId, 'ACTIVE');
-      const farms = farmsResult.data.items || [];
-      const nextContext = {
-        tenantId,
-        farmId: context.farmId || (farms[0] && farms[0]._id) || '',
-        unitId: context.unitId || '',
-      };
-      const pickerState = getFarmPickerState(farms, nextContext.farmId);
-      tenantContext.persistContext(nextContext);
-      this.setData({
-        session,
-        farms,
-        farmLabels: pickerState.labels,
-        currentFarmIndex: pickerState.currentIndex,
-        context: nextContext,
+      await sessionService.bootstrapTenantPage(this, {
+        initOptions: { includeSpeciesTemplates: true },
+        pagePath: '/pages/alerts/index',
+        onPageReady: async (pageState) => {
+          const pickerState = getFarmPickerState(pageState.farms, pageState.context.farmId);
+          this.setData({
+            session: pageState.session,
+            farms: pageState.farms,
+            farmLabels: pickerState.labels,
+            currentFarmIndex: pickerState.currentIndex,
+            context: pageState.context,
+            speciesTemplates: pageState.speciesTemplates,
+          });
+          await this.loadAlerts();
+        },
+        onIntent: async (intent) => this.consumeMessageIntent(intent),
       });
-      await this.loadAlerts();
     } catch (error) {
       showError(error.message || '预警中心加载失败');
     }
   },
 
+
   async loadAlerts() {
-    const { context, farms, activeSeverity } = this.data;
+    const { context, farms, activeSeverity, speciesTemplates } = this.data;
+
     const [summaryResult, listResult] = await Promise.all([
       alertsService.getAlertSummary({ tenantId: context.tenantId, farmId: context.farmId }),
       alertsService.listAlerts({ tenantId: context.tenantId, farmId: context.farmId, status: 'OPEN', limit: 50 }),
     ]);
 
-    const alerts = (listResult.data.items || []).map(normalizeAlertItem);
+    const alerts = (listResult.data.items || []).map((item) => normalizeAlertItem(item, speciesTemplates));
     const pickerState = getFarmPickerState(farms, context.farmId);
 
     this.setData({
@@ -113,6 +109,54 @@ Page({
     });
     this.applyAlertFilter(activeSeverity, alerts);
   },
+
+  async consumeMessageIntent(intentPayload) {
+    const intent = intentPayload || sessionService.consumePageIntent('/pages/alerts/index', this.entryOptions);
+    if (!intentPayload) {
+      this.entryOptions = null;
+    }
+    if (!intent) {
+      return;
+    }
+
+    const nextContext = tenantContext.resolveIntentContext(this.data.session, this.data.context, intent, {
+      farms: this.data.farms,
+      autoSelectSingleFarm: true,
+    });
+    const contextChanged = nextContext.tenantId !== (this.data.context.tenantId || '') || nextContext.farmId !== (this.data.context.farmId || '');
+    if (contextChanged) {
+      tenantContext.persistContext(nextContext);
+      const pickerState = getFarmPickerState(this.data.farms, nextContext.farmId);
+      this.setData({
+        context: nextContext,
+        farmLabels: pickerState.labels,
+        currentFarmIndex: pickerState.currentIndex,
+      });
+      await this.loadAlerts();
+    }
+
+
+    const { bizId } = intent;
+    if (!bizId) {
+      wx.showToast({ title: '已按消息上下文打开预警页面', icon: 'none' });
+      return;
+    }
+
+    const alerts = this.data.alerts || [];
+    const matchedIndex = alerts.findIndex((item) => item._id === bizId || item.alertId === bizId);
+    if (matchedIndex < 0) {
+      wx.showToast({ title: '目标预警已关闭或不存在', icon: 'none' });
+      return;
+    }
+
+    const matchedAlert = alerts[matchedIndex];
+    const nextAlerts = [matchedAlert].concat(alerts.filter((_, index) => index !== matchedIndex));
+    this.setData({ alerts: nextAlerts });
+    this.applyAlertFilter('ALL', nextAlerts);
+    wx.showToast({ title: '已定位到预警', icon: 'none' });
+  },
+
+
 
   applyAlertFilter(activeSeverity = this.data.activeSeverity, alerts = this.data.alerts) {
     const filteredAlerts = activeSeverity === 'ALL'
@@ -130,7 +174,8 @@ Page({
     const farm = this.data.farms[nextIndex];
     if (!farm) return;
 
-    const context = { ...this.data.context, farmId: farm._id };
+    const context = tenantContext.switchFarm(this.data.context, farm._id);
+
     tenantContext.persistContext(context);
     this.setData({ context, currentFarmIndex: nextIndex });
     await this.loadAlerts();

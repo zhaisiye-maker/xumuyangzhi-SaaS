@@ -1,4 +1,6 @@
+const { createJobResult } = require('../lib/job-runner');
 const { nowIso } = require('../lib/notification');
+const { listAllDocs } = require('../lib/query');
 
 function normalizeNumber(value, fallback = 0) {
   const number = Number(value);
@@ -64,10 +66,12 @@ async function fetchOpenMeteo(location = {}) {
 }
 
 module.exports = async function weatherSync(db) {
-  const farmsResult = await db.collection('farms').where({ status: 'ACTIVE' }).limit(100).get();
-  const farms = farmsResult.data || [];
+  const farms = await listAllDocs(db, 'farms', { status: 'ACTIVE' }, { batchSize: 100 });
   const bucket = new Date().toISOString().slice(0, 13);
   const snapshots = [];
+  const fallbackFarmIds = [];
+  let fallbackCount = 0;
+
   for (const farm of farms) {
     const location = farm.location || ((farm.metadata || {}).location) || {};
     let weather;
@@ -75,28 +79,68 @@ module.exports = async function weatherSync(db) {
       weather = await fetchOpenMeteo(location);
     } catch (error) {
       weather = buildSyntheticWeather(farm);
+      fallbackCount += 1;
+      if (fallbackFarmIds.length < 5) {
+        fallbackFarmIds.push(String(farm._id || ''));
+      }
     }
+    const observedAt = nowIso();
     const snapshot = {
       _id: `weather__${farm._id}__${bucket}`,
       tenantId: farm.tenantId,
       farmId: farm._id,
       farmName: farm.farmName || '',
       region: farm.region || '',
-      observeAt: nowIso(),
+      observeAt: observedAt,
       location,
       source: weather.source,
       current: weather.current,
       forecast: weather.forecast,
       alerts: weather.alerts,
-      createdAt: nowIso(),
-      updatedAt: nowIso(),
+      createdAt: observedAt,
+      updatedAt: observedAt,
     };
     await db.collection('weather_snapshots').doc(snapshot._id).set({ data: snapshot });
     snapshots.push(snapshot);
   }
 
-  return {
-    synced: snapshots.length,
-    preview: snapshots[0] || null,
-  };
+  return createJobResult({
+    stats: {
+      scannedCount: farms.length,
+      processedCount: snapshots.length,
+      successCount: snapshots.length,
+      failureCount: 0,
+      skippedCount: 0,
+    },
+    steps: [
+      {
+        name: 'load-active-farms',
+        scannedCount: farms.length,
+        processedCount: farms.length,
+        successCount: farms.length,
+        note: '扫描 ACTIVE 场区并准备天气抓取。',
+      },
+      {
+        name: 'write-weather-snapshots',
+        scannedCount: farms.length,
+        processedCount: snapshots.length,
+        successCount: snapshots.length,
+        note: `bucket=${bucket}`,
+      },
+    ],
+    warnings: fallbackCount
+      ? [{
+        code: 'WEATHER_SOURCE_FALLBACK',
+        message: '部分场区缺少实时天气，已回退模拟天气。',
+        count: fallbackCount,
+        details: { sampleFarmIds: fallbackFarmIds },
+      }]
+      : [],
+    metadata: {
+      bucket,
+      primarySource: 'open-meteo',
+      fallbackSource: 'synthetic-weather',
+      previewSnapshotId: snapshots[0] ? snapshots[0]._id : '',
+    },
+  });
 };

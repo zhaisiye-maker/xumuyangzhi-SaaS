@@ -1,8 +1,18 @@
 ---
 name: data-model-creation
 description: Optional advanced tool for complex data modeling. For simple table creation, use relational-database-tool directly with SQL statements.
+version: 2.18.0
 alwaysApply: false
 ---
+
+## Standalone Install Note
+
+If this environment only installed the current skill, start from the CloudBase main entry and use the published `cloudbase/references/...` paths for sibling skills.
+
+- CloudBase main entry: `https://cnb.cool/tencent/cloud/cloudbase/cloudbase-skills/-/git/raw/main/skills/cloudbase/SKILL.md`
+- Current skill raw source: `https://cnb.cool/tencent/cloud/cloudbase/cloudbase-skills/-/git/raw/main/skills/cloudbase/references/data-model-creation/SKILL.md`
+
+Keep local `references/...` paths for files that ship with the current skill directory. When this file points to a sibling skill such as `auth-tool` or `web-development`, use the standalone fallback URL shown next to that reference.
 
 # Data Model Creation
 
@@ -12,7 +22,7 @@ alwaysApply: false
 
 - The user explicitly wants Mermaid `classDiagram` modeling.
 - The task needs complex multi-entity relational design, visual ER-style output, or generated data-model structure rather than direct SQL.
-- You need to create or update CloudBase data models through the dedicated modeling tools.
+- You need to create CloudBase data models through the dedicated modeling tools, or you need to inspect an existing model before planning follow-up changes.
 
 ### Read before writing code if
 
@@ -21,8 +31,8 @@ alwaysApply: false
 
 ### Then also read
 
-- Direct SQL creation or schema change -> `../relational-database-tool/SKILL.md`
-- Broader feature planning before schema work -> `../spec-workflow/SKILL.md`
+- Direct SQL creation or schema change -> `../relational-database-tool/SKILL.md` (standalone fallback: `https://cnb.cool/tencent/cloud/cloudbase/cloudbase-skills/-/git/raw/main/skills/cloudbase/references/relational-database-tool/SKILL.md`)
+- Broader feature planning before schema work -> `../spec-workflow/SKILL.md` (standalone fallback: `https://cnb.cool/tencent/cloud/cloudbase/cloudbase-skills/-/git/raw/main/skills/cloudbase/references/spec-workflow/SKILL.md`)
 
 ### Do NOT use for
 
@@ -78,7 +88,7 @@ This skill is an **advanced modeling path**, not the default path for database w
 
 3. **Use the right tools**
    - Read/list existing models -> `manageDataModel(action="list"|"get"|"docs")`
-   - Create or update a model -> `modifyDataModel`
+   - Create a new model -> `modifyDataModel` (compatibility name; create-only)
 
 4. **Publish carefully**
    - Prefer creating with unpublished or draft-like intent first.
@@ -152,19 +162,20 @@ classDiagram
 
 ### Read existing models
 
-Use this before updating an existing model or when you need naming consistency:
+Use this before creating related models, checking naming consistency, or assessing how an existing model is defined:
 
 - `manageDataModel(action="list")`
 - `manageDataModel(action="get", name="ModelName")`
 - `manageDataModel(action="docs", name="ModelName")`
 
-### Create or update model
+### Create model
 
 Use `modifyDataModel` with:
 
-- complete `mermaidDiagram`
-- the correct update mode for create vs update
+- a complete `mermaidDiagram`
+- `action="create"` when you want to create new models
 - a deliberate publish decision
+- clear awareness that updating existing model structures is not currently supported by this tool
 
 ## Best practices
 

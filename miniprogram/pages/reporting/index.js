@@ -1,5 +1,5 @@
 const sessionService = require('../../services/session');
-const farmService = require('../../services/farm');
+const metadataService = require('../../services/metadata');
 const reportingService = require('../../services/reporting');
 const tenantContext = require('../../utils/tenant-context');
 const permission = require('../../utils/permission');
@@ -18,6 +18,13 @@ function decorateRangeOptions(activeRange) {
   return RANGE_OPTIONS.map((item) => ({
     ...item,
     activeClass: item.code === activeRange ? 'range-chip--active' : '',
+  }));
+}
+
+function decorateIndicatorOptions(items = [], activeIndicatorCode = '') {
+  return items.map((item) => ({
+    ...item,
+    activeClass: item.code === activeIndicatorCode ? 'indicator-chip--active' : '',
   }));
 }
 
@@ -92,7 +99,29 @@ function normalizeSnapshots(items = []) {
   });
 }
 
+function buildIndicatorState(definitions = [], preferredCode = '') {
+  const normalizedDefinitions = metadataService.normalizeIndicatorDefinitions(definitions)
+    .filter((item) => item.enabled !== false);
+  const baseOptions = metadataService.buildIndicatorOptions(normalizedDefinitions, preferredCode)
+    .filter((item) => item.code);
+  const optionCodeSet = new Set(baseOptions.map((item) => item.code));
+  const activeIndicatorCode = preferredCode && optionCodeSet.has(preferredCode)
+    ? preferredCode
+    : ((baseOptions[0] && baseOptions[0].code) || String(preferredCode || '').trim());
+
+  return {
+    indicatorDefinitions: normalizedDefinitions,
+    indicatorOptions: decorateIndicatorOptions(baseOptions, activeIndicatorCode),
+    activeIndicatorCode,
+    activeIndicatorLabel: metadataService.resolveIndicatorLabel(activeIndicatorCode, normalizedDefinitions),
+  };
+}
+
 Page({
+  onLoad(options) {
+    this.entryOptions = options || {};
+  },
+
   data: {
     session: null,
     roleLabel: '技术员',
@@ -104,6 +133,10 @@ Page({
     context: {},
     rangeOptions: decorateRangeOptions('week'),
     activeRange: 'week',
+    indicatorDefinitions: [],
+    indicatorOptions: [],
+    activeIndicatorCode: '',
+    activeIndicatorLabel: '现场指标',
     dashboard: normalizeDashboard(),
     farmReport: null,
     tenantReport: null,
@@ -113,42 +146,42 @@ Page({
 
   async onShow() {
     try {
-      const session = await sessionService.fetchSession();
-      const context = tenantContext.readContext();
-      const tenantId = context.tenantId || session.currentTenantId;
-      const farmsResult = await farmService.listFarms(tenantId, 'ACTIVE');
-      const farms = farmsResult.data.items || [];
-      const nextContext = {
-        tenantId,
-        farmId: context.farmId || (farms[0] && farms[0]._id) || '',
-        unitId: context.unitId || '',
-      };
-      tenantContext.persistContext(nextContext);
-      this.setData({
-        session,
-        roleLabel: permission.roleLabel(permission.getRole(session)),
-        farms,
-        context: nextContext,
-        ...getFarmPickerState(farms, nextContext.farmId),
+      await sessionService.bootstrapTenantPage(this, {
+        pagePath: '/pages/reporting/index',
+        onPageReady: async (pageState) => {
+          this.setData({
+            session: pageState.session,
+            roleLabel: permission.roleLabel(permission.getRole(pageState.session)),
+            farms: pageState.farms,
+            context: pageState.context,
+            ...getFarmPickerState(pageState.farms, pageState.context.farmId),
+          });
+          await this.loadReports();
+        },
+        onIntent: async (intent) => this.consumeMessageIntent(intent),
       });
-      await this.loadReports();
     } catch (error) {
       showError(error.message || '报表加载失败');
     }
   },
 
   async loadReports() {
-    const { session, context, activeRange } = this.data;
+    const { session, context, activeRange, activeIndicatorCode } = this.data;
     const role = permission.getRole(session || {});
     const tenantId = context.tenantId;
     const farmId = context.farmId;
+    const indicatorsResult = await metadataService.listIndicators(tenantId);
+    const indicatorDefinitions = ((indicatorsResult.data || {}).items || []).filter((item) => item.enabled !== false);
+    const initialIndicatorState = buildIndicatorState(indicatorDefinitions, activeIndicatorCode);
+    const indicatorCode = initialIndicatorState.activeIndicatorCode;
+
     const tasks = [
-      reportingService.getRoleDashboard({ tenantId, farmId, dateType: activeRange }),
+      reportingService.getRoleDashboard({ tenantId, farmId, dateType: activeRange, indicatorCode }),
     ];
     if (role === 'OWNER') {
-      tasks.push(reportingService.getTenantReport({ tenantId, dateType: activeRange }));
+      tasks.push(reportingService.getTenantReport({ tenantId, dateType: activeRange, indicatorCode }));
     } else if (role === 'MANAGER') {
-      tasks.push(reportingService.getFarmReport({ tenantId, farmId, dateType: activeRange }));
+      tasks.push(reportingService.getFarmReport({ tenantId, farmId, dateType: activeRange, indicatorCode }));
     } else {
       tasks.push(Promise.resolve({ data: null }));
     }
@@ -160,9 +193,14 @@ Page({
     }
 
     const [dashboardResult, detailResult, snapshotsResult] = await Promise.all(tasks);
+    const dashboardData = dashboardResult.data || {};
     const reportSnapshots = normalizeSnapshots((snapshotsResult.data || {}).items || []);
+    const resolvedIndicatorCode = ((dashboardData.scope || {}).metricIndicatorCode) || dashboardData.metricIndicatorCode || indicatorCode;
+    const finalIndicatorState = buildIndicatorState(indicatorDefinitions, resolvedIndicatorCode);
+
     this.setData({
-      dashboard: normalizeDashboard(dashboardResult.data || {}),
+      ...finalIndicatorState,
+      dashboard: normalizeDashboard(dashboardData),
       farmReport: role === 'MANAGER' ? normalizeFarmReport(detailResult.data || null) : null,
       tenantReport: role === 'OWNER' ? normalizeTenantReport(detailResult.data || null) : null,
       reportSnapshots,
@@ -170,13 +208,59 @@ Page({
     });
   },
 
+  async consumeMessageIntent() {
+    const intent = sessionService.consumePageIntent('/pages/reporting/index', this.entryOptions);
+    this.entryOptions = null;
+    if (!intent) {
+      return;
+    }
+
+    const nextContext = tenantContext.resolveIntentContext(this.data.session, this.data.context, intent, {
+      farms: this.data.farms,
+      autoSelectSingleFarm: true,
+    });
+    const contextChanged = nextContext.tenantId !== (this.data.context.tenantId || '') || nextContext.farmId !== (this.data.context.farmId || '');
+    if (contextChanged) {
+      tenantContext.persistContext(nextContext);
+      this.setData({
+        context: nextContext,
+        ...getFarmPickerState(this.data.farms, nextContext.farmId),
+      });
+      await this.loadReports();
+    }
+
+
+    const { bizId } = intent;
+    if (!bizId) {
+      wx.showToast({ title: '已按消息上下文打开日报页面', icon: 'none' });
+      return;
+    }
+
+    const reportSnapshots = this.data.reportSnapshots || [];
+    const matchedIndex = reportSnapshots.findIndex((item) => item._id === bizId || item.snapshotId === bizId);
+    if (matchedIndex < 0) {
+      wx.showToast({ title: '目标日报已过期或不存在', icon: 'none' });
+      return;
+    }
+
+    const matchedSnapshot = reportSnapshots[matchedIndex];
+    const nextSnapshots = [matchedSnapshot].concat(reportSnapshots.filter((_, index) => index !== matchedIndex));
+    this.setData({
+      reportSnapshots: nextSnapshots,
+      hasReportSnapshots: nextSnapshots.length > 0,
+    });
+    wx.showToast({ title: '已定位到日报', icon: 'none' });
+  },
+
+
   async handleFarmPickerChange(event) {
     const index = Number(event.detail.value || 0);
     const farm = this.data.farms[index];
     if (!farm) {
       return;
     }
-    const context = { ...this.data.context, farmId: farm._id };
+    const context = tenantContext.switchFarm(this.data.context, farm._id);
+
     tenantContext.persistContext(context);
     this.setData({
       context,
@@ -199,8 +283,18 @@ Page({
     });
   },
 
+  switchIndicator(event) {
+    const code = String(event.currentTarget.dataset.code || '').trim();
+    if (!code || code === this.data.activeIndicatorCode) {
+      return;
+    }
+    const indicatorState = buildIndicatorState(this.data.indicatorDefinitions, code);
+    this.setData(indicatorState, () => {
+      this.loadReports().catch((error) => showError(error.message || '切换指标失败'));
+    });
+  },
+
   goMessages() {
     wx.navigateTo({ url: '/pages/messages/index' });
   },
 });
-

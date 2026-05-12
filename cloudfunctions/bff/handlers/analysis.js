@@ -7,7 +7,38 @@ function normalizeBizDate(value) {
   return String(value || '').slice(0, 10);
 }
 
+function decorateMarketPrices(items = [], scope = 'TENANT') {
+  return items.map((item) => ({
+    ...item,
+    marketScope: scope,
+    sourceTenantId: item.tenantId || '',
+  }));
+}
+
+async function listMarketPricesWithFallback(baseWhere = {}, options = {}, preferredTenantId = '') {
+  const tenantItems = await listDocs(COLLECTIONS.marketPrices, {
+    tenantId: preferredTenantId,
+    ...baseWhere,
+  }, options);
+  if (tenantItems.length || baseWhere.source) {
+    return {
+      items: decorateMarketPrices(tenantItems, 'TENANT'),
+      scope: 'TENANT',
+    };
+  }
+
+  const systemItems = await listDocs(COLLECTIONS.marketPrices, {
+    tenantId: 'system',
+    ...baseWhere,
+  }, options);
+  return {
+    items: decorateMarketPrices(systemItems, systemItems.length ? 'SYSTEM' : 'TENANT'),
+    scope: systemItems.length ? 'SYSTEM' : 'TENANT',
+  };
+}
+
 async function upsertProfitSnapshot({ session, payload }) {
+
   const existing = await listDocs(COLLECTIONS.profitSnapshots, {
     tenantId: payload.tenantId,
     farmId: payload.farmId,
@@ -119,19 +150,19 @@ async function writeMarketPrice({ session, payload }) {
 async function listMarketPrices({ session, payload }) {
   requireFields(payload, ['tenantId']);
   ensureRole(session, 'TECHNICIAN', payload.tenantId);
-  const where = { tenantId: payload.tenantId };
+  const where = {};
   ['speciesCode', 'priceDate', 'source'].forEach((field) => {
     if (payload[field]) {
       where[field] = field === 'priceDate' ? normalizeBizDate(payload[field]) : payload[field];
     }
   });
 
-  const items = await listDocs(COLLECTIONS.marketPrices, where, {
+  return listMarketPricesWithFallback(where, {
     ...pickPagination(payload),
     ...pickSort(payload, 'priceDate', 'desc'),
-  });
-  return { items };
+  }, payload.tenantId);
 }
+
 
 async function writeProfitSnapshot({ session, payload }) {
   requireFields(payload, ['tenantId', 'farmId', 'speciesCode', 'snapshotDate']);
@@ -155,7 +186,7 @@ async function generateProfitSnapshot({ session, payload }) {
 
   const snapshotDate = normalizeBizDate(payload.snapshotDate);
   const speciesCode = sanitizeText(payload.speciesCode);
-  const units = await listDocs(COLLECTIONS.breedingUnits, {
+  const units = await listAllDocs(COLLECTIONS.breedingUnits, {
     tenantId: payload.tenantId,
     farmId: payload.farmId,
     speciesCode,
@@ -163,22 +194,24 @@ async function generateProfitSnapshot({ session, payload }) {
   }, {
     orderByField: 'updatedAt',
     orderByDirection: 'desc',
-    limit: 100,
+    batchSize: 100,
   });
 
   const inventoryQuantity = units.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-  const marketPrices = await listDocs(COLLECTIONS.marketPrices, {
-    tenantId: payload.tenantId,
+  const marketPriceResult = await listMarketPricesWithFallback({
     speciesCode,
   }, {
     orderByField: 'priceDate',
     orderByDirection: 'desc',
-    limit: 100,
-  });
+    batchSize: 100,
+    scanAll: true,
+  }, payload.tenantId);
+  const marketPrices = marketPriceResult.items || [];
   const matchedPrice = marketPrices.find((item) => normalizeBizDate(item.priceDate) <= snapshotDate) || marketPrices[0] || null;
+
   const pricePerUnit = matchedPrice ? Number(matchedPrice.price) || 0 : 0;
 
-  const costItems = await listDocs(COLLECTIONS.costLedger, {
+  const costItems = await listAllDocs(COLLECTIONS.costLedger, {
     tenantId: payload.tenantId,
     farmId: payload.farmId,
     speciesCode,
@@ -186,7 +219,7 @@ async function generateProfitSnapshot({ session, payload }) {
   }, {
     orderByField: 'bizDate',
     orderByDirection: 'desc',
-    limit: 100,
+    batchSize: 100,
   });
   const totalCost = costItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   const estimatedRevenue = Number((inventoryQuantity * pricePerUnit).toFixed(2));
@@ -204,9 +237,10 @@ async function generateProfitSnapshot({ session, payload }) {
       estimatedProfit,
       inventoryQuantity,
       pricePerUnit,
-      note: sanitizeText(payload.note, '按当日成本与最近行情自动生成'),
+      note: sanitizeText(payload.note, `按当日成本与最近${marketPriceResult.scope === 'SYSTEM' ? '系统' : '租户'}行情自动生成`),
     },
   });
+
 
   return {
     item,

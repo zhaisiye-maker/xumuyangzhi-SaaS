@@ -1,4 +1,5 @@
 const GENERIC_ERROR_MESSAGE = '操作未完成，请稍后重试';
+const INVALID_ENV_MESSAGE = '当前小程序 AppID 未绑定到云环境，请在微信开发者工具切换正确 AppID，或到 CloudBase 控制台将该小程序关联到环境。';
 
 const TECHNICAL_MESSAGE_PATTERNS = [
   /TypeError|ReferenceError|SyntaxError|RangeError/i,
@@ -10,20 +11,31 @@ const TECHNICAL_MESSAGE_PATTERNS = [
   /[{}\[\]]/,
 ];
 
-function normalizeToastMessage(message) {
-  const text = String(message || '').trim();
+function resolveErrorText(errorOrMessage, fallback = GENERIC_ERROR_MESSAGE) {
+  const text = typeof errorOrMessage === 'string'
+    ? errorOrMessage
+    : String((errorOrMessage && errorOrMessage.message) || '').trim();
   if (!text) {
-    return GENERIC_ERROR_MESSAGE;
+    return fallback;
   }
+
+  if (/INVALID_ENV|Environment not found|环境不存在/i.test(text)) {
+    return INVALID_ENV_MESSAGE;
+  }
+
   const isTechnicalMessage = TECHNICAL_MESSAGE_PATTERNS.some((pattern) => pattern.test(text));
-  return isTechnicalMessage ? GENERIC_ERROR_MESSAGE : text;
+  return isTechnicalMessage ? fallback : text;
+}
+
+function normalizeToastMessage(message) {
+  return resolveErrorText(message, GENERIC_ERROR_MESSAGE);
 }
 
 function showError(message) {
   wx.showToast({
     title: normalizeToastMessage(message),
     icon: 'none',
-    duration: 2000,
+    duration: 2500,
   });
 }
 
@@ -39,11 +51,7 @@ function callFunction(name, data = {}) {
 }
 
 async function callAuthSession() {
-  const result = await callFunction('authSession');
-  if (!result.success) {
-    throw new Error(result.message || '会话初始化失败');
-  }
-  return result;
+  return callBff('getSession');
 }
 
 async function callBff(action, payload = {}) {

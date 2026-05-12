@@ -1,26 +1,15 @@
 const sessionService = require('../../services/session');
 const analysisService = require('../../services/analysis');
-const farmService = require('../../services/farm');
+const metadataService = require('../../services/metadata');
 const tenantContext = require('../../utils/tenant-context');
+const permission = require('../../utils/permission');
 const { showError } = require('../../services/cloud');
-
-const SPECIES_OPTIONS = [
-  { code: 'pig', label: '猪' },
-  { code: 'cattle', label: '牛' },
-  { code: 'sheep', label: '羊' },
-  { code: 'poultry', label: '鸡' },
-];
 
 const COST_TYPE_OPTIONS = [
   { code: 'feed', label: '饲料' },
   { code: 'medicine', label: '药品' },
   { code: 'labor', label: '人工' },
 ];
-
-const SPECIES_LABEL_MAP = SPECIES_OPTIONS.reduce((result, item) => {
-  result[item.code] = item.label;
-  return result;
-}, {});
 
 const COST_TYPE_LABEL_MAP = COST_TYPE_OPTIONS.reduce((result, item) => {
   result[item.code] = item.label;
@@ -39,16 +28,18 @@ function today() {
 
 function getFarmPickerState(farms = [], farmId = '') {
   const farmLabels = farms.map((item) => item.farmName || item.displayName || '未命名场区');
-  const currentIndex = Math.max(farms.findIndex((item) => item._id === farmId), 0);
+  const matchedIndex = farms.findIndex((item) => item._id === farmId);
   return {
     farmLabels,
-    currentFarmIndex: currentIndex,
+    currentFarmIndex: matchedIndex > -1 ? matchedIndex : 0,
   };
 }
 
-function getSpeciesLabel(speciesCode = '') {
-  return SPECIES_LABEL_MAP[speciesCode] || speciesCode || '全部物种';
+
+function getSpeciesLabel(speciesCode = '', templates = []) {
+  return metadataService.resolveSpeciesLabel(speciesCode, templates);
 }
+
 
 function getCostTypeLabel(costType = '') {
   return COST_TYPE_LABEL_MAP[costType] || costType || '其他成本';
@@ -58,76 +49,123 @@ function getSourceLabel(source = '') {
   return SOURCE_LABEL_MAP[source] || (source ? '系统同步' : '人工录入');
 }
 
+function ensureCanManage(page) {
+  if (page && page.data && page.data.canManage) {
+    return true;
+  }
+  showError('仅场长或老板可执行该操作');
+  return false;
+}
+
+function buildSpeciesState(speciesConfigs = [], templates = [], farmId = '', preferredSpeciesCode = '') {
+  const speciesOptions = metadataService.buildSpeciesOptionsFromTenantConfigs(
+    speciesConfigs,
+    templates,
+    farmId,
+    [preferredSpeciesCode],
+  );
+  const activeSpeciesCode = metadataService.pickTenantSpeciesCode(
+    speciesConfigs,
+    templates,
+    farmId,
+    preferredSpeciesCode,
+  );
+  return {
+    speciesOptions,
+    activeSpeciesCode,
+    currentSpeciesLabel: getSpeciesLabel(activeSpeciesCode, templates),
+    'snapshotForm.speciesCode': activeSpeciesCode,
+    'costForm.speciesCode': activeSpeciesCode,
+    'priceForm.speciesCode': activeSpeciesCode,
+  };
+}
+
 Page({
+  onLoad(options) {
+    this.entryOptions = options || {};
+  },
+
   data: {
     session: null,
     farms: [],
     farmLabels: [],
     currentFarmIndex: 0,
     context: {},
+    templates: [],
+    speciesConfigs: [],
     snapshots: [],
     latest: null,
     costs: [],
     prices: [],
-    speciesOptions: SPECIES_OPTIONS,
+    canManage: false,
+    speciesOptions: [],
+
     costTypeOptions: COST_TYPE_OPTIONS,
-    activeSpeciesCode: 'pig',
-    currentSpeciesLabel: SPECIES_LABEL_MAP.pig,
+    activeSpeciesCode: '',
+    currentSpeciesLabel: '未选择',
     snapshotForm: {
-      speciesCode: 'pig',
+      speciesCode: '',
       snapshotDate: today(),
       note: '',
     },
     costForm: {
-      speciesCode: 'pig',
+      speciesCode: '',
       costType: 'feed',
       amount: '',
       bizDate: today(),
       note: '',
     },
     priceForm: {
-      speciesCode: 'pig',
+      speciesCode: '',
       priceDate: today(),
       price: '',
       productName: '',
     },
   },
 
+
   async onShow() {
     try {
-      const session = await sessionService.fetchSession();
-      const context = tenantContext.readContext();
-      const tenantId = context.tenantId || session.currentTenantId;
-      const farmsResult = await farmService.listFarms(tenantId, 'ACTIVE');
-      const farms = farmsResult.data.items || [];
-      const nextContext = {
-        tenantId,
-        farmId: context.farmId || (farms[0] && farms[0]._id) || '',
-        unitId: context.unitId || '',
-      };
-      const activeSpeciesCode = this.data.snapshotForm.speciesCode;
-      tenantContext.persistContext(nextContext);
-      this.setData({
-        session,
-        farms,
-        context: nextContext,
-        activeSpeciesCode,
-        currentSpeciesLabel: getSpeciesLabel(activeSpeciesCode),
-        ...getFarmPickerState(farms, nextContext.farmId),
+      await sessionService.bootstrapTenantPage(this, {
+        initOptions: { includeSpeciesTemplates: true },
+        pagePath: '/pages/analysis/index',
+        onPageReady: async (pageState) => {
+          const configsResult = await metadataService.listTenantSpeciesConfigs(pageState.tenantId);
+          const speciesConfigs = ((configsResult || {}).data || {}).items || [];
+          const speciesState = buildSpeciesState(
+            speciesConfigs,
+            pageState.speciesTemplates,
+            pageState.context.farmId,
+            this.data.snapshotForm.speciesCode,
+          );
+          this.setData({
+            session: pageState.session,
+            farms: pageState.farms,
+            context: pageState.context,
+            templates: pageState.speciesTemplates,
+            speciesConfigs,
+            canManage: permission.canManageTenant(pageState.session),
+            ...speciesState,
+            ...getFarmPickerState(pageState.farms, pageState.context.farmId),
+          });
+          await this.loadAnalysis();
+        },
+        onIntent: async (intent) => this.consumeMessageIntent(intent),
       });
-      await this.loadAnalysis();
     } catch (error) {
       showError(error.message || '经营分析加载失败');
     }
   },
 
+
   async loadAnalysis() {
-    const { context, snapshotForm } = this.data;
+    const { context, snapshotForm, templates } = this.data;
     const speciesCode = snapshotForm.speciesCode;
     const [profitResult, costsResult, pricesResult] = await Promise.all([
       analysisService.getProfitOverview({
         tenantId: context.tenantId,
         farmId: context.farmId,
+        speciesCode,
         limit: 20,
       }),
       analysisService.listCostLedger({
@@ -146,19 +184,19 @@ Page({
     const latestRaw = profitResult.data.latest || null;
     const snapshots = (profitResult.data.items || []).map((item) => ({
       ...item,
-      speciesLabel: getSpeciesLabel(item.speciesCode),
+      speciesLabel: getSpeciesLabel(item.speciesCode, templates),
     }));
-    const latest = latestRaw ? { ...latestRaw, speciesLabel: getSpeciesLabel(latestRaw.speciesCode) } : null;
+    const latest = latestRaw ? { ...latestRaw, speciesLabel: getSpeciesLabel(latestRaw.speciesCode, templates) } : null;
     const costs = (costsResult.data.items || []).map((item) => ({
       ...item,
-      speciesLabel: getSpeciesLabel(item.speciesCode),
+      speciesLabel: getSpeciesLabel(item.speciesCode, templates),
       costTypeLabel: getCostTypeLabel(item.costType),
       noteText: item.note || '常规记录',
     }));
     const prices = (pricesResult.data.items || []).map((item) => ({
       ...item,
-      speciesLabel: getSpeciesLabel(item.speciesCode),
-      productDisplay: item.productName || getSpeciesLabel(item.speciesCode),
+      speciesLabel: getSpeciesLabel(item.speciesCode, templates),
+      productDisplay: item.productName || getSpeciesLabel(item.speciesCode, templates),
       sourceLabel: getSourceLabel(item.source),
     }));
 
@@ -168,20 +206,65 @@ Page({
       costs,
       prices,
       activeSpeciesCode: speciesCode,
-      currentSpeciesLabel: getSpeciesLabel(speciesCode),
+      currentSpeciesLabel: getSpeciesLabel(speciesCode, templates),
     });
   },
 
+  async consumeMessageIntent(intentPayload) {
+    const intent = intentPayload || sessionService.consumePageIntent('/pages/analysis/index', this.entryOptions);
+    if (!intentPayload) {
+      this.entryOptions = null;
+    }
+    if (!intent) {
+      return;
+    }
+
+    const nextContext = tenantContext.resolveIntentContext(this.data.session, this.data.context, intent, {
+      farms: this.data.farms,
+      autoSelectSingleFarm: true,
+    });
+    const contextChanged = nextContext.tenantId !== (this.data.context.tenantId || '') || nextContext.farmId !== (this.data.context.farmId || '');
+    if (contextChanged) {
+      const speciesState = buildSpeciesState(
+        this.data.speciesConfigs,
+        this.data.templates,
+        nextContext.farmId,
+        this.data.activeSpeciesCode || this.data.snapshotForm.speciesCode,
+      );
+      tenantContext.persistContext(nextContext);
+      this.setData({
+        context: nextContext,
+        ...speciesState,
+        ...getFarmPickerState(this.data.farms, nextContext.farmId),
+      });
+      await this.loadAnalysis();
+    }
+
+
+    wx.showToast({ title: '已按消息上下文打开经营分析', icon: 'none' });
+  },
+
   async handleFarmPickerChange(event) {
+
     const index = Number(event.detail.value);
     const farm = this.data.farms[index];
     if (!farm) {
       return;
     }
 
-    const context = { ...this.data.context, farmId: farm._id };
+    const context = tenantContext.switchFarm(this.data.context, farm._id);
+    const speciesState = buildSpeciesState(
+      this.data.speciesConfigs,
+      this.data.templates,
+      farm._id,
+      this.data.snapshotForm.speciesCode,
+    );
     tenantContext.persistContext(context);
-    this.setData({ context, currentFarmIndex: index });
+    this.setData({
+      context,
+      currentFarmIndex: index,
+      ...speciesState,
+    });
 
     try {
       await this.loadAnalysis();
@@ -189,6 +272,7 @@ Page({
       showError(error.message || '切换场区失败');
     }
   },
+
 
   handleInput(event) {
     const { group, field } = event.currentTarget.dataset;
@@ -205,13 +289,14 @@ Page({
 
     this.setData({
       activeSpeciesCode: speciesCode,
-      currentSpeciesLabel: getSpeciesLabel(speciesCode),
+      currentSpeciesLabel: getSpeciesLabel(speciesCode, this.data.templates),
       'snapshotForm.speciesCode': speciesCode,
       'costForm.speciesCode': speciesCode,
       'priceForm.speciesCode': speciesCode,
     }, () => {
+
       if (this.data.context.tenantId) {
-        this.loadAnalysis();
+        this.loadAnalysis().catch((error) => showError(error.message || '切换物种失败'));
       }
     });
   },
@@ -225,6 +310,9 @@ Page({
 
   async submitCost() {
     const { context, costForm } = this.data;
+    if (!ensureCanManage(this)) {
+      return;
+    }
     if (!costForm.amount) {
       showError('请填写成本金额');
       return;
@@ -249,6 +337,9 @@ Page({
 
   async submitPrice() {
     const { context, priceForm } = this.data;
+    if (!ensureCanManage(this)) {
+      return;
+    }
     if (!priceForm.price) {
       showError('请填写销售单价');
       return;
@@ -272,6 +363,9 @@ Page({
 
   async generateSnapshot() {
     const { context, snapshotForm } = this.data;
+    if (!ensureCanManage(this)) {
+      return;
+    }
     if (!snapshotForm.snapshotDate) {
       showError('请填写快照日期');
       return;

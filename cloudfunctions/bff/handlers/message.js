@@ -19,6 +19,13 @@ function defaultTemplateMap(source = {}) {
   return typeof source === 'object' && source ? source : {};
 }
 
+function buildSubscribeTemplateIds(rules = []) {
+  return Array.from(new Set((rules || [])
+    .filter((item) => String(item.channel || '').toUpperCase() === 'MINIPROGRAM' && item.templateId)
+    .map((item) => sanitizeText(item.templateId))
+    .filter(Boolean)));
+}
+
 async function getMessageCenter({ session, payload }) {
   requireFields(payload, ['tenantId']);
   const membership = ensureTenantReadAccess(session, 'TECHNICIAN', payload.tenantId);
@@ -26,7 +33,7 @@ async function getMessageCenter({ session, payload }) {
     ensureFarmScope(membership, payload.farmId);
   }
   const bindingId = buildBindingId(payload.tenantId, session.openid);
-  const [binding, messages, unreadCount, rules] = await Promise.all([
+  const [binding, messages, unreadCount, notificationRules] = await Promise.all([
     safeGet(COLLECTIONS.messageBindings, bindingId),
     listDocs(COLLECTIONS.messageInbox, { tenantId: payload.tenantId, receiverOpenid: session.openid }, {
       ...pickPagination(payload),
@@ -34,18 +41,18 @@ async function getMessageCenter({ session, payload }) {
       orderByDirection: 'desc',
     }),
     countDocs(COLLECTIONS.messageInbox, { tenantId: payload.tenantId, receiverOpenid: session.openid, read: false }),
-    hasOwnerPermission(session, payload.tenantId)
-      ? listDocs(COLLECTIONS.notificationRules, { tenantId: payload.tenantId }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 50 })
-      : Promise.resolve([]),
+    listDocs(COLLECTIONS.notificationRules, { tenantId: payload.tenantId }, { orderByField: 'updatedAt', orderByDirection: 'desc', limit: 50 }),
   ]);
   return {
     binding,
     messages,
     unreadCount,
-    rules,
+    rules: hasOwnerPermission(session, payload.tenantId) ? notificationRules : [],
+    subscribeTemplateIds: buildSubscribeTemplateIds(notificationRules),
     unionidReady: !!session.unionid,
   };
 }
+
 
 function hasOwnerPermission(session, tenantId) {
   try {
@@ -173,7 +180,7 @@ async function markMessageRead({ session, payload }) {
 
 async function listMessageDeliveryLogs({ session, payload }) {
   requireFields(payload, ['tenantId']);
-  ensureRole(session, 'MANAGER', payload.tenantId);
+  ensureTenantReadAccess(session, 'MANAGER', payload.tenantId);
   const items = await listDocs(COLLECTIONS.messageDeliveryLogs, { tenantId: payload.tenantId }, {
     ...pickPagination(payload),
     orderByField: 'createdAt',

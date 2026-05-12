@@ -1,24 +1,24 @@
 const metadataService = require('../../services/metadata');
 const tenantService = require('../../services/tenant');
 const farmService = require('../../services/farm');
-const { fetchSession } = require('../../services/session');
+const sessionService = require('../../services/session');
 const { showError } = require('../../services/cloud');
 
-const DEFAULT_SPECIES_LABEL_MAP = {
-  pig: '猪',
-  cattle: '牛',
-  sheep: '羊',
-  poultry: '鸡',
-  shrimp: '虾',
-  fish: '鱼',
-};
+function resolveTemplateState(templates = []) {
+  const selectedSpeciesCode = metadataService.pickSpeciesCode(templates);
+  return {
+    templates,
+    selectedSpeciesCode,
+    selectedSpeciesLabel: metadataService.resolveSpeciesLabel(selectedSpeciesCode, templates),
+  };
+}
 
 Page({
   data: {
     loading: false,
     templates: [],
     selectedSpeciesCode: 'pig',
-    selectedSpeciesLabel: DEFAULT_SPECIES_LABEL_MAP.pig,
+    selectedSpeciesLabel: metadataService.resolveSpeciesLabel('pig'),
     form: {
       tenantName: '',
       farmName: '',
@@ -27,19 +27,22 @@ Page({
   },
 
   resolveSpeciesLabel(speciesCode, templates = this.data.templates) {
-    const target = (templates || []).find((item) => item.speciesCode === speciesCode);
-    return (target && (target.displayName || target.speciesCode)) || DEFAULT_SPECIES_LABEL_MAP[speciesCode] || speciesCode || '未选择';
+    return metadataService.resolveSpeciesLabel(speciesCode, templates);
   },
 
-  async onLoad() {
+  async onShow() {
     try {
-      const result = await metadataService.listSpeciesTemplates();
-      const templates = result.data.items || [];
-      const selectedSpeciesCode = (templates[0] && templates[0].speciesCode) || 'pig';
-      this.setData({
-        templates,
-        selectedSpeciesCode,
-        selectedSpeciesLabel: this.resolveSpeciesLabel(selectedSpeciesCode, templates),
+      await sessionService.bootstrapTenantPage(this, {
+        initOptions: { includeFarms: false, includeSpeciesTemplates: true },
+        onPageReady: async (pageState) => {
+          const session = pageState.session || {};
+          if (!session.needsOnboarding) {
+            wx.switchTab({ url: '/pages/workbench/index' });
+            return { skipIntent: true };
+          }
+          this.setData(resolveTemplateState(pageState.speciesTemplates || []));
+          return null;
+        },
       });
     } catch (error) {
       showError(error.message || '模板加载失败');
@@ -89,8 +92,17 @@ Page({
         farmId: farm._id,
         speciesCode: selectedSpeciesCode,
       });
-      await fetchSession();
-      wx.switchTab({ url: '/pages/workbench/index' });
+      const pageState = await sessionService.initTenantPage({
+        includeFarms: false,
+        includeSpeciesTemplates: true,
+        refreshSession: true,
+      });
+      if (pageState.session && !pageState.session.needsOnboarding) {
+        wx.switchTab({ url: '/pages/workbench/index' });
+        return;
+      }
+      this.setData(resolveTemplateState(pageState.speciesTemplates || this.data.templates));
+      showError('初始化完成，但会话仍未更新，请稍后重试');
     } catch (error) {
       showError(error.message || '初始化失败');
     } finally {

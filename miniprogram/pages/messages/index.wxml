@@ -60,7 +60,7 @@
     <view class="section-heading">
       <view>
         <text class="section-title">通知策略</text>
-        <text class="section-desc">老板可在这里维护发送方式、打开页面和提醒频率。</text>
+        <text class="section-desc">老板可在这里维护发送方式、打开页面、级别范围和提醒频率。</text>
       </view>
     </view>
     <view wx:if="{{hasRules}}" class="stack-list">
@@ -72,7 +72,7 @@
           </view>
           <text class="rule-status {{item.statusClass}}">{{item.statusText}}</text>
         </view>
-        <text class="rule-desc">模板配置 {{item.templateDisplay}} · 打开页面 {{item.pageDisplay}}</text>
+        <text class="rule-desc">模板配置 {{item.templateDisplay}} · 模板字段 {{item.templatePayloadDisplay}} · 打开页面 {{item.pageDisplay}}</text>
         <view wx:if="{{canEditRules}}" class="form-grid form-grid--tight">
           <view class="field-card field-card--compact">
             <view class="field-switch-row">
@@ -95,12 +95,36 @@
             <text class="field-label">冷却时间（分钟）</text>
             <input class="field-input" type="number" data-index="{{index}}" data-field="draftCooldownMinutes" value="{{item.draftCooldownMinutes}}" bindinput="handleRuleInput" placeholder="相同事件多久后再次提醒" placeholder-class="field-placeholder" />
           </view>
+          <view wx:if="{{item.supportsSeverityScope}}" class="field-card field-card--compact">
+            <text class="field-label">触达级别范围</text>
+            <text class="field-helper">当前：{{item.severitySummaryText}}</text>
+            <view class="channel-row">
+              <view
+                wx:for="{{item.severityOptions}}"
+                wx:for-item="severity"
+                wx:for-index="severityIndex"
+                wx:key="code"
+                class="channel-chip {{severity.activeClass}}"
+                data-index="{{index}}"
+                data-code="{{severity.code}}"
+                bindtap="toggleRuleSeverity"
+              >
+                {{severity.label}}
+              </view>
+            </view>
+
+          </view>
+          <view class="field-card field-card--compact">
+            <text class="field-label">模板附加字段（JSON）</text>
+            <textarea class="field-input" auto-height="true" data-index="{{index}}" data-field="draftTemplatePayloadText" value="{{item.draftTemplatePayloadText}}" bindinput="handleRuleInput" placeholder="留空则使用默认字段映射" placeholder-class="field-placeholder"></textarea>
+          </view>
           <view class="action-row action-row--compact">
             <view class="action-button action-button--dark action-button--small" data-index="{{index}}" bindtap="saveRule">保存该规则</view>
           </view>
         </view>
       </view>
     </view>
+
     <view wx:elif="{{canEditRules}}" class="empty-copy">还没有通知策略，先点击“初始化通知策略”，再按需补齐消息设置。</view>
     <view wx:else class="empty-copy">当前账号仅可查看自己的消息收件箱，通知策略由老板统一维护。</view>
   </view>
@@ -113,7 +137,21 @@
       </view>
     </view>
     <view wx:if="{{hasMessages}}">
-      <view wx:for="{{messages}}" wx:key="_id" class="message-card {{item.cardClass}}">
+      <view
+        wx:for="{{messages}}"
+        wx:key="_id"
+        class="message-card {{item.cardClass}}"
+        data-id="{{item._id}}"
+        data-page="{{item.targetPage}}"
+        data-tenant-id="{{item.tenantId}}"
+        data-farm-id="{{item.farmId}}"
+        data-unit-id="{{item.unitId}}"
+        data-biz-id="{{item.bizId}}"
+        data-event-type="{{item.eventType}}"
+        data-read="{{item.isRead}}"
+        bindtap="openMessage"
+
+      >
         <view class="message-top">
           <text class="message-title">{{item.title}}</text>
           <text class="message-tag">{{item.eventLabel}}</text>
@@ -121,10 +159,12 @@
         <text class="message-desc">{{item.content}}</text>
         <view class="message-bottom">
           <text class="message-time">{{item.createdAt}}</text>
-          <text wx:if="{{item.showMarkRead}}" class="text-action" data-id="{{item._id}}" bindtap="markRead">标记已读</text>
+          <text wx:if="{{item.canNavigate}}" class="text-action">{{item.actionText}}</text>
+          <text wx:if="{{item.showMarkRead}}" class="text-action" data-id="{{item._id}}" catchtap="markRead">标记已读</text>
         </view>
       </view>
     </view>
+
     <view wx:else class="empty-copy">当前还没有消息，后续生成日报或预警后会自动写入这里。</view>
   </view>
 </view>

@@ -1,33 +1,63 @@
-const { COLLECTIONS, addDoc, countDocs, listDocs, safeGet, updateDoc } = require('../lib/db');
+const { COLLECTIONS, addDoc, countDocs, listAllDocs, listDocs, safeGet, updateDoc } = require('../lib/db');
 const { completeAlertTask, upsertAlertTask } = require('../lib/task-center');
-const { ensureFarmScope, ensureRole, ensureTenantReadAccess } = require('../lib/tenant-guard');
+const { ensureFarmScope, ensureRole, ensureTenantReadAccess, ensureUnitScope } = require('../lib/tenant-guard');
 const { normalizeArray, pickPagination, pickSort, requireFields, sanitizeText } = require('../lib/validator');
 
+const ALERT_SOURCE_MANUAL = 'manual';
+const ALERT_SOURCE_RULE = 'rule';
 
-async function listAlerts({ session, payload }) {
-  requireFields(payload, ['tenantId']);
-  const membership = ensureRole(session, 'TECHNICIAN', payload.tenantId);
+function filterByUnitScope(items = [], membership = {}) {
+  const scopedUnitIds = Array.isArray(membership.unitIds) ? membership.unitIds.filter(Boolean) : [];
+  if (membership.role === 'OWNER' || !scopedUnitIds.length) {
+    return items;
+  }
+  return items.filter((item) => scopedUnitIds.includes(item.unitId));
+}
+
+function buildAlertWhere(payload = {}) {
   const where = { tenantId: payload.tenantId };
-  ['status', 'severity', 'farmId', 'unitId', 'speciesCode'].forEach((field) => {
+  ['status', 'severity', 'farmId', 'unitId', 'speciesCode', 'source', 'ruleId'].forEach((field) => {
     if (payload[field]) {
       where[field] = payload[field];
     }
   });
+  return where;
+}
+
+function buildAlertSummary(items = []) {
+  const openItems = items.filter((item) => item.status === 'OPEN');
+  return {
+    openCount: openItems.length,
+    highCount: openItems.filter((item) => item.severity === 'HIGH').length,
+    closedCount: items.filter((item) => item.status === 'CLOSED').length,
+    manualCount: openItems.filter((item) => item.source === ALERT_SOURCE_MANUAL).length,
+    ruleCount: openItems.filter((item) => item.source === ALERT_SOURCE_RULE).length,
+  };
+}
+
+async function listAlerts({ session, payload }) {
+  requireFields(payload, ['tenantId']);
+  const membership = ensureRole(session, 'TECHNICIAN', payload.tenantId);
+  const where = buildAlertWhere(payload);
   if (payload.farmId) {
     ensureFarmScope(membership, payload.farmId);
+  }
+  if (payload.unitId) {
+    ensureUnitScope(membership, payload.unitId);
   }
 
   const items = await listDocs(COLLECTIONS.alerts, where, {
     ...pickPagination(payload),
     ...pickSort(payload, 'createdAt', 'desc'),
   });
-  return { items };
+  return { items: filterByUnitScope(items, membership) };
 }
 
 async function createAlert({ session, payload }) {
   requireFields(payload, ['tenantId', 'farmId', 'unitId', 'title']);
   const membership = ensureRole(session, 'TECHNICIAN', payload.tenantId);
   ensureFarmScope(membership, payload.farmId);
+  ensureUnitScope(membership, payload.unitId);
 
   const alert = await addDoc(COLLECTIONS.alerts, {
     tenantId: payload.tenantId,
@@ -41,7 +71,9 @@ async function createAlert({ session, payload }) {
     status: sanitizeText(payload.status, 'OPEN'),
     suggestion: sanitizeText(payload.suggestion),
     notifyRoles: normalizeArray(payload.notifyRoles),
-    source: sanitizeText(payload.source, 'manual'),
+    source: sanitizeText(payload.source, ALERT_SOURCE_MANUAL),
+    metricSource: sanitizeText(payload.metricSource),
+    indicatorCode: sanitizeText(payload.indicatorCode),
     createdBy: session.openid,
   });
 
@@ -54,6 +86,7 @@ async function updateAlertStatus({ session, payload }) {
   const alert = await safeGet(COLLECTIONS.alerts, payload.alertId);
   const membership = ensureRole(session, 'TECHNICIAN', alert.tenantId);
   ensureFarmScope(membership, alert.farmId);
+  ensureUnitScope(membership, alert.unitId);
 
   const nextStatus = sanitizeText(payload.status).toUpperCase();
   const patch = {
@@ -88,16 +121,28 @@ async function getAlertSummary({ session, payload }) {
     ensureFarmScope(membership, payload.farmId);
   }
 
+  const baseWhere = buildAlertWhere(payload);
+  delete baseWhere.status;
+  delete baseWhere.severity;
 
-  const baseWhere = { tenantId: payload.tenantId };
-  if (payload.farmId) {
-    baseWhere.farmId = payload.farmId;
+  const scopedUnitIds = Array.isArray(membership.unitIds) ? membership.unitIds.filter(Boolean) : [];
+  if (membership.role !== 'OWNER' && scopedUnitIds.length) {
+    const items = filterByUnitScope(await listAllDocs(COLLECTIONS.alerts, baseWhere, {
+      orderByField: 'updatedAt',
+      orderByDirection: 'desc',
+      batchSize: 100,
+    }), membership);
+    return {
+      summary: buildAlertSummary(items),
+    };
   }
 
-  const [openCount, highCount, closedCount] = await Promise.all([
+  const [openCount, highCount, closedCount, manualCount, ruleCount] = await Promise.all([
     countDocs(COLLECTIONS.alerts, { ...baseWhere, status: 'OPEN' }),
     countDocs(COLLECTIONS.alerts, { ...baseWhere, severity: 'HIGH', status: 'OPEN' }),
     countDocs(COLLECTIONS.alerts, { ...baseWhere, status: 'CLOSED' }),
+    countDocs(COLLECTIONS.alerts, { ...baseWhere, source: ALERT_SOURCE_MANUAL, status: 'OPEN' }),
+    countDocs(COLLECTIONS.alerts, { ...baseWhere, source: ALERT_SOURCE_RULE, status: 'OPEN' }),
   ]);
 
   return {
@@ -105,6 +150,8 @@ async function getAlertSummary({ session, payload }) {
       openCount,
       highCount,
       closedCount,
+      manualCount,
+      ruleCount,
     },
   };
 }

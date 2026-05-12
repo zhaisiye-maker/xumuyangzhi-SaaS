@@ -10,7 +10,8 @@
         <text class="risk-pill-value">{{advisor.riskScore}}</text>
       </view>
     </view>
-    <text class="hero-desc">规则引擎会先给出结构化建议，确认后再生成更易执行的文字总结。</text>
+    <text class="hero-desc">页面先展示实时研判预览，只有点击生成后才会保存记录并生成更易执行的文字总结。</text>
+
     <view class="hero-actions">
       <view class="hero-button hero-button--solid" bindtap="refreshAdvisor">刷新研判</view>
       <view class="hero-button" bindtap="generateAiText">{{aiButtonLabel}}</view>
